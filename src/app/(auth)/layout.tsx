@@ -1,11 +1,29 @@
 'use client';
 
 import { useEffect, useState, createContext, useContext } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
-import { User } from '@/lib/types';
+import { User, UserRole } from '@/lib/types';
+
+const restrictedRoutes: { prefix: string; roles: UserRole[] }[] = [
+  { prefix: '/dashboard/siswa', roles: ['admin', 'kajur'] },
+  { prefix: '/dashboard/verifikasi', roles: ['admin', 'kajur'] },
+  { prefix: '/dashboard/penugasan', roles: ['admin', 'kajur'] },
+  { prefix: '/dashboard/monitoring', roles: ['admin', 'kajur'] },
+  { prefix: '/dashboard/modul-ajar', roles: ['admin', 'kajur', 'guru'] },
+  { prefix: '/dashboard/penilaian', roles: ['guru'] },
+  { prefix: '/dashboard/tugas', roles: ['siswa'] },
+  { prefix: '/dashboard/nilai', roles: ['siswa'] },
+];
+
+function isRouteAllowed(pathname: string, role: UserRole) {
+  const match = restrictedRoutes.find(
+    (route) => pathname === route.prefix || pathname.startsWith(`${route.prefix}/`)
+  );
+  return !match || match.roles.includes(role);
+}
 
 export const SidebarContext = createContext<{
   open: boolean;
@@ -23,6 +41,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -41,6 +60,12 @@ export default function DashboardLayout({
     checkAuth();
   }, [router]);
 
+  const allowed = user ? isRouteAllowed(pathname, user.role) : true;
+
+  useEffect(() => {
+    if (user && !allowed) router.replace('/dashboard');
+  }, [allowed, router, user]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-dark-900">
@@ -54,7 +79,7 @@ export default function DashboardLayout({
     );
   }
 
-  if (!user) return null;
+  if (!user || !allowed) return null;
 
   const refreshUser = async () => {
     const currentUser = await getCurrentUser();

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import BarChart from '@/components/BarChart';
 import { ActivityLog, Announcement, Classroom, Schedule, User } from '@/lib/types';
 
 interface Stats {
@@ -458,6 +459,23 @@ export default function DashboardPage() {
           </Link>
         </div>
 
+        <div className="glass-card">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="font-heading font-semibold text-white">Statistik Sekolah</h2>
+              <p className="text-xs text-dark-400 mt-1">Ringkasan komposisi data sekolah</p>
+            </div>
+          </div>
+          <BarChart
+            data={[
+              { label: 'Guru', value: stats.totalGuru, display: String(stats.totalGuru) },
+              { label: 'Siswa', value: stats.totalSiswa, display: String(stats.totalSiswa) },
+              { label: 'Kelas', value: stats.totalKelas, display: String(stats.totalKelas) },
+              { label: 'Mapel', value: stats.totalMataPelajaran, display: String(stats.totalMataPelajaran) },
+            ]}
+          />
+        </div>
+
         {/* Quick Actions */}
         <div className="glass-card">
           <h2 className="font-heading font-semibold text-white mb-4">Aksi Cepat</h2>
@@ -667,6 +685,22 @@ export default function DashboardPage() {
             )}
           </div>
 
+          <div className="glass-card xl:col-span-2">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h2 className="font-heading font-semibold text-white">Statistik Pembelajaran</h2>
+                <p className="text-xs text-dark-400 mt-1">Progres penyelesaian materi per kelas</p>
+              </div>
+            </div>
+            <BarChart
+              data={guruData.classProgress.slice(0, 6).map((item) => ({
+                label: item.nama,
+                value: item.progress,
+                display: `${item.progress}%`,
+              }))}
+            />
+          </div>
+
           <div className="glass-card">
             <h2 className="font-heading font-semibold text-white mb-4">Siswa Membutuhkan Perhatian</h2>
             {guruData.attention.length === 0 ? (
@@ -806,6 +840,27 @@ export default function DashboardPage() {
             </div>
           </div>
         )}
+
+        <div className="glass-card">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="font-heading font-semibold text-white">Statistik Nilai Saya</h2>
+              <p className="text-xs text-dark-400 mt-1">Persentase nilai dari assessment terbaru</p>
+            </div>
+          </div>
+          <BarChart
+            data={recentNilai.slice(0, 5).map((item) => {
+              const percent = item.score === null
+                ? 0
+                : Math.round((Number(item.score) / Number(item.max_score || 100)) * 100);
+              return {
+                label: item.assessment_title,
+                value: percent,
+                display: item.score === null ? '-' : `${percent}%`,
+              };
+            })}
+          />
+        </div>
 
         {/* Pengumuman */}
         {recentAnnouncements.length > 0 && (

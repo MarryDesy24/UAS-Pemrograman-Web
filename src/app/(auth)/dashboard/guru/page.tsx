@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { User } from '@/lib/types';
+import { getCurrentUser } from '@/lib/auth';
+import { User, UserRole } from '@/lib/types';
 import toast from 'react-hot-toast';
 
 export default function GuruPage() {
   const [guru, setGuru] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentRole, setCurrentRole] = useState<UserRole | null>(null);
+  const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingGuru, setEditingGuru] = useState<User | null>(null);
   const [resettingId, setResettingId] = useState<string | null>(null);
@@ -18,8 +21,15 @@ export default function GuruPage() {
   });
 
   useEffect(() => {
-    fetchGuru();
+    const load = async () => {
+      const current = await getCurrentUser();
+      setCurrentRole(current?.role ?? null);
+      await fetchGuru();
+    };
+    load();
   }, []);
+
+  const canManage = currentRole === 'admin' || currentRole === 'kajur';
 
   const fetchGuru = async () => {
     const { data, error } = await supabase
@@ -35,6 +45,15 @@ export default function GuruPage() {
     }
     setLoading(false);
   };
+
+  const filteredGuru = guru.filter((item) => {
+    const keyword = search.trim().toLowerCase();
+    if (!keyword) return true;
+    return (
+      item.nama.toLowerCase().includes(keyword) ||
+      item.email.toLowerCase().includes(keyword)
+    );
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,78 +132,105 @@ export default function GuruPage() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="flex justify-center py-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-blue-500 border-t-transparent" />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white">Manajemen Guru</h1>
-        <button
-          onClick={() => {
-            setEditingGuru(null);
-            setFormData({ nama: '', email: '', password: '' });
-            setShowModal(true);
-          }}
-          className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-        >
-          + Tambah Guru
-        </button>
+    <div className="space-y-6 animate-fade-in">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-white">
+            {canManage ? 'Manajemen Guru' : 'Direktori Guru'}
+          </h1>
+          <p className="text-sm text-dark-400 mt-1">
+            {canManage
+              ? 'Kelola akun guru di sekolah.'
+              : 'Cari dan lihat data guru pembimbing Anda.'}
+          </p>
+        </div>
+        {canManage && (
+          <button
+            onClick={() => {
+              setEditingGuru(null);
+              setFormData({ nama: '', email: '', password: '' });
+              setShowModal(true);
+            }}
+            className="btn-primary"
+          >
+            + Tambah Guru
+          </button>
+        )}
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-2 border-blue-500 border-t-transparent"></div>
+      <div className="glass-card">
+        <div className="p-4 border-b border-white/10">
+          <label className="block text-sm font-medium text-dark-300 mb-2">Cari guru</label>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari berdasarkan nama atau email..."
+            className="glass-input"
+          />
+          <p className="text-xs text-dark-500 mt-2">
+            {filteredGuru.length} dari {guru.length} guru ditemukan
+          </p>
         </div>
-      ) : (
-        <div className="glass-card overflow-hidden">
+
+        <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-white/5 border-b border-white/10">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">No</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">Nama</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">Email</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">Aksi</th>
+                {canManage && (
+                  <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">Aksi</th>
+                )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
-              {guru.map((g, index) => (
+            <tbody className="divide-y divide-white/5">
+              {filteredGuru.map((g, index) => (
                 <tr key={g.id} className="hover:bg-white/5">
                   <td className="px-6 py-4 text-sm text-white">{index + 1}</td>
                   <td className="px-6 py-4 text-sm text-white">{g.nama}</td>
                   <td className="px-6 py-4 text-sm text-dark-400">{g.email}</td>
-                  <td className="px-6 py-4 text-sm space-x-2">
-                    <button
-                      onClick={() => handleEdit(g)}
-                      className="text-blue-400 hover:text-blue-300"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleResetPassword(g)}
-                      disabled={resettingId === g.id}
-                      className="text-amber-600 hover:text-amber-800 disabled:opacity-50"
-                    >
-                      {resettingId === g.id ? 'Mengirim...' : 'Reset Password'}
-                    </button>
-                    <button
-                      onClick={() => handleDelete(g.id)}
-                      className="text-red-600 hover:text-red-800"
-                    >
-                      Hapus
-                    </button>
-                  </td>
+                  {canManage && (
+                    <td className="px-6 py-4 text-sm space-x-2">
+                      <button onClick={() => handleEdit(g)} className="text-blue-400 hover:text-blue-300">
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleResetPassword(g)}
+                        disabled={resettingId === g.id}
+                        className="text-amber-400 hover:text-amber-300 disabled:opacity-50"
+                      >
+                        {resettingId === g.id ? 'Mengirim...' : 'Reset Password'}
+                      </button>
+                      <button onClick={() => handleDelete(g.id)} className="text-red-400 hover:text-red-300">
+                        Hapus
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
-          {guru.length === 0 && (
-            <div className="text-center py-12 text-dark-400">Belum ada data guru</div>
+          {filteredGuru.length === 0 && (
+            <div className="text-center py-12 text-dark-400">Tidak ada guru yang cocok.</div>
           )}
         </div>
-      )}
+      </div>
 
-      {showModal && (
+      {canManage && showModal && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="glass-card w-full max-w-md">
-            <h2 className="text-lg font-semibold mb-4">
+            <h2 className="text-lg font-semibold text-white mb-4">
               {editingGuru ? 'Edit Guru' : 'Tambah Guru'}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -194,7 +240,7 @@ export default function GuruPage() {
                   type="text"
                   value={formData.nama}
                   onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="glass-input"
                   required
                 />
               </div>
@@ -204,7 +250,7 @@ export default function GuruPage() {
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="glass-input"
                   required
                 />
               </div>
@@ -215,7 +261,7 @@ export default function GuruPage() {
                     type="password"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="glass-input"
                     required
                   />
                 </div>
@@ -224,14 +270,11 @@ export default function GuruPage() {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-dark-300 hover:bg-white/10 rounded-lg"
+                  className="btn-secondary"
                 >
                   Batal
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
-                >
+                <button type="submit" className="btn-primary">
                   {editingGuru ? 'Update' : 'Simpan'}
                 </button>
               </div>
