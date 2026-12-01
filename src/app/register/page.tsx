@@ -41,7 +41,7 @@ export default function RegisterPage() {
         email,
         password,
         options: {
-          data: { nama, role },
+          data: { nama, role, account_status: 'pending' },
         },
       });
 
@@ -54,6 +54,7 @@ export default function RegisterPage() {
           nama,
           email,
           role,
+          account_status: 'pending',
         });
       }
 

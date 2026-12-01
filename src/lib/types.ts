@@ -1,4 +1,6 @@
-export type UserRole = 'admin' | 'guru' | 'siswa';
+export type UserRole = 'admin' | 'kajur' | 'guru' | 'siswa' | 'external_mentor';
+
+export type AccountStatus = 'pending' | 'active' | 'suspended' | 'rejected';
 
 export interface User {
   id: string;
@@ -6,6 +8,9 @@ export interface User {
   email: string;
   role: UserRole;
   avatar_url?: string;
+  phone?: string | null;
+  account_status?: AccountStatus;
+  show_in_leaderboard?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -16,7 +21,12 @@ export interface Subject {
   kode: string;
   deskripsi?: string;
   owner_id?: string | null;
+  department_id?: string | null;
+  grade_level?: 10 | 11 | 12 | null;
+  learning_outcomes?: string | null;
+  is_active?: boolean;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface Classroom {
@@ -27,7 +37,13 @@ export interface Classroom {
   subject_id: string;
   semester: string;
   tahun_ajaran: string;
+  department_id?: string | null;
+  academic_year_id?: string | null;
+  grade_level?: 10 | 11 | 12 | null;
+  homeroom_teacher_id?: string | null;
+  status?: 'active' | 'inactive' | 'archived';
   created_at: string;
+  updated_at?: string;
 }
 
 export interface ClassroomMember {
@@ -35,6 +51,108 @@ export interface ClassroomMember {
   classroom_id: string;
   student_id: string;
   joined_at: string;
+  status?: 'active' | 'inactive' | 'left';
+}
+
+export interface Department {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Student {
+  id: string;
+  profile_id: string;
+  nisn?: string | null;
+  nis?: string | null;
+  entry_year?: number | null;
+  student_status: 'active' | 'inactive' | 'graduated' | 'transferred';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Teacher {
+  id: string;
+  profile_id: string;
+  nip?: string | null;
+  expertise?: string | null;
+  teacher_status: 'active' | 'inactive';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DepartmentManager {
+  id: string;
+  profile_id: string;
+  employee_number?: string | null;
+  department_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AcademicYear {
+  id: string;
+  year_name: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Semester {
+  id: string;
+  academic_year_id: string;
+  semester_name: 'ganjil' | 'genap';
+  start_date?: string | null;
+  end_date?: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SubjectPrerequisite {
+  id: string;
+  subject_id: string;
+  prerequisite_subject_id: string;
+  requirement_note?: string | null;
+  created_at: string;
+}
+
+export interface TeachingAssignment {
+  id: string;
+  teacher_id: string;
+  subject_id: string;
+  classroom_id: string;
+  semester_id?: string | null;
+  assignment_status: 'active' | 'inactive' | 'completed';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LearningClass {
+  id: string;
+  teaching_assignment_id: string;
+  classroom_id: string;
+  teacher_id: string;
+  subject_id: string;
+  class_name: string;
+  class_code?: string | null;
+  description?: string | null;
+  status: 'active' | 'inactive' | 'archived';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LearningClassMember {
+  id: string;
+  learning_class_id: string;
+  student_id: string;
+  joined_at: string;
+  status: 'active' | 'inactive' | 'left';
 }
 
 export interface Module {

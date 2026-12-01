@@ -58,7 +58,7 @@ export default function SiswaPage() {
         email: formData.email,
         password: formData.password,
         options: {
-          data: { nama: formData.nama, role: 'siswa' },
+          data: { nama: formData.nama, role: 'siswa', account_status: 'pending' },
         },
       });
 

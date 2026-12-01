@@ -3,9 +3,16 @@ import { createClient } from '@supabase/supabase-js';
 
 export const runtime = 'nodejs';
 
+const ALLOWED_ROLES = ['admin', 'kajur', 'guru', 'siswa', 'external_mentor'] as const;
+type AllowedRole = (typeof ALLOWED_ROLES)[number];
+
+function isAllowedRole(value: unknown): value is AllowedRole {
+  return typeof value === 'string' && (ALLOWED_ROLES as readonly string[]).includes(value);
+}
+
 export async function POST(req: Request) {
   try {
-    const { nama, email, password, secretKey } = await req.json();
+    const { nama, email, password, secretKey, role } = await req.json();
 
     const adminSecret = process.env.ADMIN_REGISTER_SECRET;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -37,6 +44,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Password minimal 6 karakter' }, { status: 400 });
     }
 
+    const selectedRole: AllowedRole = isAllowedRole(role) ? role : 'admin';
+
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
@@ -45,7 +54,7 @@ export async function POST(req: Request) {
       email,
       password,
       email_confirm: true,
-      user_metadata: { nama, role: 'admin' },
+      user_metadata: { nama, role: selectedRole },
     });
 
     if (error) {
@@ -57,15 +66,24 @@ export async function POST(req: Request) {
         id: data.user.id,
         nama,
         email,
-        role: 'admin',
+        role: selectedRole,
+        account_status: selectedRole === 'external_mentor' ? 'pending' : 'active',
       });
 
       if (profileError) {
         return NextResponse.json({ error: profileError.message }, { status: 500 });
       }
+
+      if (selectedRole === 'external_mentor') {
+        await admin.from('users').update({ account_status: 'pending' }).eq('id', data.user.id);
+      }
     }
 
-    return NextResponse.json({ success: true, userId: data.user?.id });
+    return NextResponse.json({
+      success: true,
+      userId: data.user?.id,
+      role: selectedRole,
+    });
   } catch (error: any) {
     return NextResponse.json(
       { error: error?.message || 'Terjadi kesalahan pada server' },

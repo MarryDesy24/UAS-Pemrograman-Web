@@ -58,7 +58,7 @@ export default function GuruPage() {
         email: formData.email,
         password: formData.password,
         options: {
-          data: { nama: formData.nama, role: 'guru' },
+          data: { nama: formData.nama, role: 'guru', account_status: 'pending' },
         },
       });
 

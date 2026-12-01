@@ -9,6 +9,7 @@ export default function AdminRegisterPage() {
   const [nama, setNama] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState('admin');
   const [secretKey, setSecretKey] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -21,7 +22,7 @@ export default function AdminRegisterPage() {
       const res = await fetch('/api/admin/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nama, email, password, secretKey }),
+        body: JSON.stringify({ nama, email, password, role, secretKey }),
       });
 
       const result = await res.json();
@@ -30,7 +31,7 @@ export default function AdminRegisterPage() {
         throw new Error(result.error || 'Gagal mendaftar');
       }
 
-      toast.success('Akun admin berhasil dibuat!');
+      toast.success(`Akun ${role} berhasil dibuat!`);
       router.push('/login');
     } catch (error: any) {
       toast.error(error.message || 'Gagal mendaftar');
@@ -69,15 +70,33 @@ export default function AdminRegisterPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Email Admin</label>
+              <label className="block text-sm font-medium text-dark-300 mb-2">Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="glass-input"
-                placeholder="admin@sekolah.sch.id"
+                placeholder="nama@sekolah.sch.id"
                 required
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-dark-300 mb-2">Peran (Aktor)</label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="glass-input cursor-pointer"
+              >
+                <option value="admin">Admin</option>
+                <option value="kajur">Kajur</option>
+                <option value="guru">Guru</option>
+                <option value="siswa">Siswa</option>
+                <option value="external_mentor">Mentor Eksternal</option>
+              </select>
+              <p className="text-xs text-dark-500 mt-2">
+                Sesuai PRD, Admin dan Kajur hanya dapat dibuat melalui halaman ini.
+              </p>
             </div>
 
             <div>
@@ -111,7 +130,7 @@ export default function AdminRegisterPage() {
               disabled={loading || !secretKey}
               className="btn-primary w-full"
             >
-              {loading ? 'Mendaftar...' : 'Daftar sebagai Admin'}
+              {loading ? 'Mendaftar...' : `Buat Akun ${role}`}
             </button>
           </form>
 

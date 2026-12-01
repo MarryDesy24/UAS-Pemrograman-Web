@@ -3,8 +3,9 @@
 -- PostgreSQL / Supabase
 -- ============================================================
 -- Urutan lengkap setup + catatan migrasi: lihat database/README.md
--- Jalankan file ini pada project Supabase baru, lalu migrasi
--- tambahan yang tercantum di README (jika database sudah ada).
+-- Pada database baru, jalankan file ini lalu migrasi Tahap 1
+-- (M1-M4) yang tercantum di README. Untuk database yang sudah
+-- berjalan, cukup jalankan migrasi yang belum diterapkan.
 -- ============================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -17,8 +18,13 @@ CREATE TABLE users (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     nama VARCHAR(255) NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
-    role VARCHAR(20) NOT NULL DEFAULT 'siswa' CHECK (role IN ('admin', 'guru', 'siswa')),
+    role VARCHAR(20) NOT NULL DEFAULT 'siswa'
+      CHECK (role IN ('admin', 'kajur', 'guru', 'siswa', 'external_mentor')),
     avatar_url TEXT,
+    phone TEXT,
+    account_status TEXT NOT NULL DEFAULT 'active'
+      CHECK (account_status IN ('pending', 'active', 'suspended', 'rejected')),
+    show_in_leaderboard BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -50,15 +56,24 @@ $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
-  INSERT INTO public.users (id, nama, email, role)
+  INSERT INTO public.users (id, nama, email, role, account_status)
   VALUES (
     NEW.id,
     COALESCE(NEW.raw_user_meta_data->>'nama', split_part(NEW.email, '@', 1)),
     NEW.email,
     CASE
-      WHEN NEW.raw_user_meta_data->>'role' IN ('guru', 'siswa')
+      WHEN NEW.raw_user_meta_data->>'role' IN ('admin', 'kajur', 'external_mentor')
         THEN NEW.raw_user_meta_data->>'role'
+      WHEN NEW.raw_user_meta_data->>'role' IN ('guru', 'teacher')
+        THEN 'guru'
+      WHEN NEW.raw_user_meta_data->>'role' IN ('siswa', 'student')
+        THEN 'siswa'
       ELSE 'siswa'
+    END,
+    CASE
+      WHEN NEW.raw_user_meta_data->>'role' = 'external_mentor'
+        THEN 'pending'
+      ELSE 'active'
     END
   )
   ON CONFLICT (id) DO UPDATE SET
@@ -317,6 +332,7 @@ CREATE TABLE activity_logs (
 -- ============================================================
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_role ON users(role);
+CREATE INDEX idx_users_account_status ON users(account_status);
 
 CREATE INDEX idx_subjects_owner ON subjects(owner_id);
 
@@ -600,6 +616,9 @@ CREATE POLICY "Users can view own profile" ON users
 
 CREATE POLICY "Admin can view all users" ON users
   FOR SELECT USING (public.current_user_role() = 'admin');
+
+CREATE POLICY "Kajur can view all users" ON users
+  FOR SELECT USING (public.current_user_role() = 'kajur');
 
 CREATE POLICY "Guru can view students" ON users
   FOR SELECT USING (
@@ -1039,6 +1058,3 @@ CREATE POLICY "question_media_update" ON storage.objects
 
 CREATE POLICY "question_media_delete" ON storage.objects
   FOR DELETE USING (bucket_id = 'question-media' AND auth.role() = 'authenticated');
-
-CREATE POLICY "Users can upload avatars" ON storage.objects
-  FOR INSERT WITH CHECK (bucket_id = 'avatars' AND auth.role() = 'authenticated');

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabase';
+import { signIn } from '@/lib/auth';
 
 function JoinContent() {
   const router = useRouter();
@@ -135,8 +136,7 @@ function JoinContent() {
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email: emailLocal, password });
-      if (error) throw error;
+      const data = await signIn(emailLocal, password);
 
       toast.success('Berhasil masuk!');
       await doJoin(data.user.id, joinCode.trim().toUpperCase());
@@ -158,7 +158,7 @@ function JoinContent() {
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { nama, role: 'siswa' } },
+        options: { data: { nama, role: 'siswa', account_status: 'pending' } },
       });
       if (error) throw error;
 
@@ -169,6 +169,7 @@ function JoinContent() {
           nama,
           email,
           role: 'siswa',
+          account_status: 'pending',
         });
       }
 

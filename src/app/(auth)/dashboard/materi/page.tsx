@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Material, User, Classroom } from '@/lib/types';
+import { Material, User, Classroom, Module } from '@/lib/types';
 import { getCurrentUser } from '@/lib/auth';
 import toast from 'react-hot-toast';
 
@@ -10,6 +10,8 @@ export default function MateriPage() {
   const [user, setUser] = useState<User | null>(null);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+  const [modules, setModules] = useState<Module[]>([]);
+  const [selectedBab, setSelectedBab] = useState('');
   const [progress, setProgress] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -21,6 +23,7 @@ export default function MateriPage() {
     file_url: '',
     youtube_url: '',
     classroom_id: '',
+    module_id: '',
   });
   const [uploading, setUploading] = useState(false);
 
@@ -35,15 +38,36 @@ export default function MateriPage() {
   const fetchData = async () => {
     const currentUser = await getCurrentUser();
     setUser(currentUser);
+    const babFromUrl = new URLSearchParams(window.location.search).get('bab') || '';
+    setSelectedBab(babFromUrl);
 
-    const [materialsRes, classroomsRes] = await Promise.all([
+    const [materialsRes, classroomsRes, modulesRes] = await Promise.all([
       supabase.from('materials').select('*').order('created_at', { ascending: false }),
       currentUser?.role === 'guru'
         ? supabase.from('classrooms').select('*').eq('guru_id', currentUser.id).order('nama')
-        : Promise.resolve({ data: null as Classroom[] | null }),
+        : supabase.from('classrooms').select('*').order('nama'),
+      supabase.from('modules').select('*').order('created_at', { ascending: true }),
     ]);
-    setMaterials(materialsRes.data || []);
     setClassrooms(classroomsRes.data || []);
+    setModules(modulesRes.data || []);
+
+    let visibleMaterials = materialsRes.data || [];
+    if (currentUser?.role === 'guru') {
+      const ids = new Set((classroomsRes.data || []).map((c) => c.id));
+      visibleMaterials = visibleMaterials.filter((m) => m.classroom_id && ids.has(m.classroom_id));
+    }
+    if (currentUser?.role === 'siswa') {
+      const { data: member } = await supabase
+        .from('classroom_members')
+        .select('classroom_id')
+        .eq('student_id', currentUser.id);
+      const ids = new Set((member || []).map((m: any) => m.classroom_id));
+      visibleMaterials = visibleMaterials.filter((m) => m.classroom_id && ids.has(m.classroom_id));
+    }
+    if (babFromUrl) {
+      visibleMaterials = visibleMaterials.filter((m) => m.module_id === babFromUrl);
+    }
+    setMaterials(visibleMaterials);
 
     if (currentUser?.role === 'siswa') {
       const { data: progressData } = await supabase
@@ -93,6 +117,7 @@ export default function MateriPage() {
       file_url: formData.file_url || null,
       youtube_url: formData.youtube_url || null,
       classroom_id: formData.classroom_id || null,
+      module_id: formData.module_id || null,
     };
 
     if (editingMaterial) {
@@ -120,7 +145,7 @@ export default function MateriPage() {
   };
 
   const resetForm = () => {
-    setFormData({ title: '', description: '', file_type: 'pdf', file_url: '', youtube_url: '', classroom_id: '' });
+    setFormData({ title: '', description: '', file_type: 'pdf', file_url: '', youtube_url: '', classroom_id: '', module_id: '' });
   };
 
   const handleEdit = (mat: Material) => {
@@ -132,6 +157,7 @@ export default function MateriPage() {
       file_url: mat.file_url || '',
       youtube_url: mat.youtube_url || '',
       classroom_id: mat.classroom_id || '',
+      module_id: mat.module_id || '',
     });
     setShowModal(true);
   };
@@ -212,6 +238,17 @@ export default function MateriPage() {
         </div>
       </div>
 
+      {selectedBab && (
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-blue-400">
+            Menampilkan bab: {modules.find((m) => m.id === selectedBab)?.title || 'Bab'}
+          </span>
+          <a href="/dashboard/materi" className="text-sm text-dark-400 hover:text-white underline">
+            Tampilkan semua
+          </a>
+        </div>
+      )}
+
       {isGuru && classrooms.length === 0 && (
         <div className="glass-card border border-amber-500/30 p-4 text-sm text-amber-300">
           Anda belum memiliki kelas. Buat kelas terlebih dahulu di menu Kelas Saya sebelum menambahkan materi.
@@ -240,6 +277,11 @@ export default function MateriPage() {
                     </div>
                     <p className="text-sm text-dark-400 mt-1 line-clamp-2">{mat.description}</p>
                     {className && <p className="text-xs text-blue-400 mt-1">{className}</p>}
+                    {mat.module_id && (
+                      <p className="text-xs text-purple-400 mt-0.5">
+                        📘 {modules.find((m) => m.id === mat.module_id)?.title || 'Bab'}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -294,6 +336,15 @@ export default function MateriPage() {
                 <select value={formData.classroom_id} onChange={(e) => setFormData({ ...formData, classroom_id: e.target.value })} className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white" required>
                   <option value="">Pilih Kelas</option>
                   {classrooms.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-dark-300 mb-1">Bab (Modul Ajar)</label>
+                <select value={formData.module_id} onChange={(e) => setFormData({ ...formData, module_id: e.target.value })} className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white">
+                  <option value="">Tanpa bab</option>
+                  {modules
+                    .filter((m) => !formData.classroom_id || m.classroom_id === formData.classroom_id)
+                    .map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
                 </select>
               </div>
               <div>

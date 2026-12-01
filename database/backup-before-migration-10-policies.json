@@ -1,0 +1,133 @@
+{
+  "created_at": "2026-12-01T08:48:59.412Z",
+  "policies": [
+    {
+      "tablename": "case_studies",
+      "policyname": "case_studies_admin_all",
+      "cmd": "ALL",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'admin'::text)",
+      "with_check": "(current_user_role() = 'admin'::text)"
+    },
+    {
+      "tablename": "case_studies",
+      "policyname": "case_studies_kajur_read",
+      "cmd": "SELECT",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'kajur'::text)",
+      "with_check": null
+    },
+    {
+      "tablename": "milestone_submissions",
+      "policyname": "milestone_submissions_admin_all",
+      "cmd": "ALL",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'admin'::text)",
+      "with_check": "(current_user_role() = 'admin'::text)"
+    },
+    {
+      "tablename": "milestone_submissions",
+      "policyname": "milestone_submissions_kajur_read",
+      "cmd": "SELECT",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'kajur'::text)",
+      "with_check": null
+    },
+    {
+      "tablename": "milestones",
+      "policyname": "milestones_admin_all",
+      "cmd": "ALL",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'admin'::text)",
+      "with_check": "(current_user_role() = 'admin'::text)"
+    },
+    {
+      "tablename": "milestones",
+      "policyname": "milestones_kajur_read",
+      "cmd": "SELECT",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'kajur'::text)",
+      "with_check": null
+    },
+    {
+      "tablename": "project_teams",
+      "policyname": "project_teams_admin_all",
+      "cmd": "ALL",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'admin'::text)",
+      "with_check": "(current_user_role() = 'admin'::text)"
+    },
+    {
+      "tablename": "project_teams",
+      "policyname": "project_teams_kajur_read",
+      "cmd": "SELECT",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'kajur'::text)",
+      "with_check": null
+    },
+    {
+      "tablename": "projects",
+      "policyname": "projects_admin_all",
+      "cmd": "ALL",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'admin'::text)",
+      "with_check": "(current_user_role() = 'admin'::text)"
+    },
+    {
+      "tablename": "projects",
+      "policyname": "projects_kajur_read",
+      "cmd": "SELECT",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'kajur'::text)",
+      "with_check": null
+    },
+    {
+      "tablename": "rubric_scores",
+      "policyname": "rubric_scores_admin_all",
+      "cmd": "ALL",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'admin'::text)",
+      "with_check": "(current_user_role() = 'admin'::text)"
+    },
+    {
+      "tablename": "rubric_scores",
+      "policyname": "rubric_scores_kajur_read",
+      "cmd": "SELECT",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'kajur'::text)",
+      "with_check": null
+    },
+    {
+      "tablename": "rubrics",
+      "policyname": "rubrics_admin_all",
+      "cmd": "ALL",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'admin'::text)",
+      "with_check": "(current_user_role() = 'admin'::text)"
+    },
+    {
+      "tablename": "rubrics",
+      "policyname": "rubrics_kajur_read",
+      "cmd": "SELECT",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'kajur'::text)",
+      "with_check": null
+    },
+    {
+      "tablename": "team_members",
+      "policyname": "team_members_admin_all",
+      "cmd": "ALL",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'admin'::text)",
+      "with_check": "(current_user_role() = 'admin'::text)"
+    },
+    {
+      "tablename": "team_members",
+      "policyname": "team_members_kajur_read",
+      "cmd": "SELECT",
+      "roles": "{authenticated}",
+      "qual": "(current_user_role() = 'kajur'::text)",
+      "with_check": null
+    }
+  ]
+}
