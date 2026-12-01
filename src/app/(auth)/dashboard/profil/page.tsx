@@ -107,7 +107,7 @@ export default function ProfilPage() {
         <p className="text-sm text-dark-400 mt-1">Kelola informasi akun Anda.</p>
       </div>
 
-      <div className="glass-card space-y-6">
+      <div id="profil" className="glass-card space-y-6 scroll-mt-24">
         <div className="flex items-center gap-4">
           {user.avatar_url ? (
             <img src={user.avatar_url} alt={user.nama} className="w-20 h-20 rounded-full object-cover border border-white/20" />
@@ -134,7 +134,7 @@ export default function ProfilPage() {
           </div>
         </div>
 
-        <form onSubmit={handleSave} className="space-y-4">
+        <form id="pengaturan" onSubmit={handleSave} className="space-y-4 scroll-mt-24">
           <div>
             <label className="block text-sm font-medium text-dark-300 mb-1">Nama Lengkap</label>
             <input
@@ -163,6 +163,16 @@ export default function ProfilPage() {
             </Link>
           </div>
         </form>
+      </div>
+
+      <div id="keamanan" className="glass-card scroll-mt-24">
+        <h2 className="font-heading font-semibold text-white">Keamanan Akun</h2>
+        <p className="text-sm text-dark-400 mt-1">
+          Pastikan kata sandi akun Anda tetap aman dan gunakan kata sandi yang kuat.
+        </p>
+        <Link href="/dashboard/ganti-password" className="btn-secondary mt-4 inline-block">
+          Ganti Password
+        </Link>
       </div>
     </div>
   );

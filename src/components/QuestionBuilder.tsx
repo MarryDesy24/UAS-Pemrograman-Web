@@ -261,7 +261,7 @@ export default function QuestionBuilder({ assessmentId, questions, onQuestionsCh
 
       {questions.length === 0 && !showAddForm && (
         <div className="text-center py-6 text-dark-500 text-sm">
-          Belum ada soal. Klik "Tambah Soal" untuk membuat soal manual.
+          Belum ada soal. Klik &quot;Tambah Soal&quot; untuk membuat soal manual.
         </div>
       )}
 

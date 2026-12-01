@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { UserRole } from '@/lib/types';
+import { sobatPrograms } from '@/lib/sobat';
 import { useSidebar } from '@/app/(auth)/layout';
 
 interface SidebarProps {
@@ -13,64 +15,124 @@ interface SidebarProps {
   };
 }
 
-const adminMenu = [
-  { name: 'Dashboard', href: '/dashboard', icon: 'home' },
-  { name: 'Guru', href: '/dashboard/guru', icon: 'users' },
-  { name: 'Siswa', href: '/dashboard/siswa', icon: 'users' },
-  { name: 'Kelas', href: '/dashboard/kelas', icon: 'academic' },
-  { name: 'Mata Pelajaran', href: '/dashboard/mata-pelajaran', icon: 'book' },
-  { name: 'Pengumuman', href: '/dashboard/pengumuman', icon: 'megaphone' },
-  { name: 'Kalender', href: '/dashboard/kalender', icon: 'calendar' },
-  { name: 'Monitor Assessment', href: '/dashboard/monitoring/assessment', icon: 'clipboard' },
-  { name: 'Monitor Submission', href: '/dashboard/monitoring/submission', icon: 'document' },
-  { name: 'Monitor Nilai', href: '/dashboard/monitoring/nilai', icon: 'star' },
-  { name: 'Monitor Materi', href: '/dashboard/monitoring/materi', icon: 'folder' },
-  { name: 'Jadwal Pelajaran', href: '/dashboard/jadwal', icon: 'clock' },
-  { name: 'Progress Belajar', href: '/dashboard/progress', icon: 'chart' },
-  { name: 'Statistik', href: '/dashboard/statistik', icon: 'chart' },
-  { name: 'Notifikasi', href: '/dashboard/notifikasi', icon: 'bell' },
-  { name: 'Riwayat Aktivitas', href: '/dashboard/aktivitas', icon: 'history' },
-  { name: 'Profil', href: '/dashboard/profil', icon: 'user' },
+type MenuItem = {
+  name: string;
+  href: string;
+  icon: string;
+  roles: UserRole[];
+  children?: MenuItem[];
+};
+
+type MenuGroup = {
+  label: string;
+  items: MenuItem[];
+};
+
+const allRoles: UserRole[] = ['admin', 'kajur', 'guru', 'siswa', 'external_mentor'];
+const withoutMentor: UserRole[] = ['admin', 'kajur', 'guru', 'siswa'];
+const managementRoles: UserRole[] = ['admin', 'kajur'];
+const classRoles: UserRole[] = ['guru', 'siswa'];
+const moduleRoles: UserRole[] = ['admin', 'kajur', 'guru'];
+
+const sobatMenu: MenuItem = {
+  name: 'Sobat',
+  href: '/dashboard/sobat',
+  icon: 'sobat',
+  roles: allRoles,
+  children: sobatPrograms.map((program) => ({
+    name: program.name,
+    href: `/dashboard/sobat/${program.slug}`,
+    icon: program.slug,
+    roles: program.roles,
+  })),
+};
+
+const menuGroups: MenuGroup[] = [
+  {
+    label: 'Utama',
+    items: [
+      { name: 'Dashboard', href: '/dashboard', icon: 'home', roles: allRoles },
+      {
+        name: 'Siakad',
+        href: '/dashboard/siakad',
+        icon: 'academic',
+        roles: withoutMentor,
+        children: [
+          { name: 'Verifikasi Akun', href: '/dashboard/verifikasi', icon: 'clipboard', roles: managementRoles },
+          { name: 'Manajemen Guru', href: '/dashboard/guru', icon: 'mentor', roles: managementRoles },
+          { name: 'Manajemen Siswa', href: '/dashboard/siswa', icon: 'book', roles: managementRoles },
+          { name: 'Mata Pelajaran', href: '/dashboard/mata-pelajaran', icon: 'book', roles: managementRoles },
+          { name: 'Penugasan Guru', href: '/dashboard/penugasan', icon: 'clipboard', roles: managementRoles },
+          { name: 'Kelas Saya', href: '/dashboard/kelas', icon: 'academic', roles: classRoles },
+          { name: 'Modul Ajar', href: '/dashboard/modul-ajar', icon: 'folder', roles: moduleRoles },
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Sobat',
+    items: [sobatMenu],
+  },
+  {
+    label: 'Pantau',
+    items: [
+      {
+        name: 'Analytics / Progress Belajar',
+        href: '/dashboard/progress',
+        icon: 'chart',
+        roles: allRoles,
+        children: [
+          { name: 'Gamifikasi', href: '/dashboard/gamifikasi', icon: 'star', roles: allRoles },
+          { name: 'Riwayat Aktivitas', href: '/dashboard/aktivitas', icon: 'history', roles: managementRoles },
+          { name: 'Monitor Assessment', href: '/dashboard/monitoring/assessment', icon: 'clipboard', roles: managementRoles },
+          { name: 'Monitor Submission', href: '/dashboard/monitoring/submission', icon: 'document', roles: managementRoles },
+          { name: 'Monitor Nilai', href: '/dashboard/monitoring/nilai', icon: 'star', roles: managementRoles },
+          { name: 'Monitor Materi', href: '/dashboard/monitoring/materi', icon: 'folder', roles: managementRoles },
+        ],
+      },
+      { name: 'Statistik', href: '/dashboard/statistik', icon: 'chart', roles: allRoles },
+      { name: 'Notifikasi', href: '/dashboard/notifikasi', icon: 'bell', roles: allRoles },
+    ],
+  },
+  {
+    label: 'Informasi',
+    items: [
+      { name: 'Pengumuman', href: '/dashboard/pengumuman', icon: 'megaphone', roles: withoutMentor },
+      { name: 'Kalender Akademik', href: '/dashboard/kalender', icon: 'calendar', roles: allRoles },
+      { name: 'Jadwal', href: '/dashboard/jadwal', icon: 'clock', roles: allRoles },
+    ],
+  },
 ];
 
-const guruMenu = [
-  { name: 'Dashboard', href: '/dashboard', icon: 'home' },
-  { name: 'Kelas Saya', href: '/dashboard/kelas', icon: 'academic' },
-  { name: 'Materi', href: '/dashboard/materi', icon: 'folder' },
-  { name: 'Assessment', href: '/dashboard/assessment', icon: 'clipboard' },
-  { name: 'Penilaian', href: '/dashboard/penilaian', icon: 'star' },
-  { name: 'Pengumuman', href: '/dashboard/pengumuman', icon: 'megaphone' },
-  { name: 'Kalender', href: '/dashboard/kalender', icon: 'calendar' },
-  { name: 'Jadwal Pelajaran', href: '/dashboard/jadwal', icon: 'clock' },
-  { name: 'Progress Belajar', href: '/dashboard/progress', icon: 'chart' },
-  { name: 'Statistik', href: '/dashboard/statistik', icon: 'chart' },
-  { name: 'Notifikasi', href: '/dashboard/notifikasi', icon: 'bell' },
-  { name: 'Riwayat Aktivitas', href: '/dashboard/aktivitas', icon: 'history' },
-  { name: 'Profil', href: '/dashboard/profil', icon: 'user' },
-];
+function filterByRole(items: MenuItem[], role: UserRole): MenuItem[] {
+  return items
+    .filter((item) => item.roles.includes(role))
+    .map((item) =>
+      item.children ? { ...item, children: filterByRole(item.children, role) } : item
+    );
+}
 
-const siswaMenu = [
-  { name: 'Dashboard', href: '/dashboard', icon: 'home' },
-  { name: 'Kelas Saya', href: '/dashboard/kelas', icon: 'academic' },
-  { name: 'Materi', href: '/dashboard/materi', icon: 'folder' },
-  { name: 'Tugas', href: '/dashboard/tugas', icon: 'clipboard' },
-  { name: 'Nilai', href: '/dashboard/nilai', icon: 'star' },
-  { name: 'Pengumuman', href: '/dashboard/pengumuman', icon: 'megaphone' },
-  { name: 'Kalender', href: '/dashboard/kalender', icon: 'calendar' },
-  { name: 'Jadwal Pelajaran', href: '/dashboard/jadwal', icon: 'clock' },
-  { name: 'Progress Belajar', href: '/dashboard/progress', icon: 'chart' },
-  { name: 'Statistik', href: '/dashboard/statistik', icon: 'chart' },
-  { name: 'Notifikasi', href: '/dashboard/notifikasi', icon: 'bell' },
-  { name: 'Profil', href: '/dashboard/profil', icon: 'user' },
-];
+function getGroupsByRole(role: UserRole) {
+  return menuGroups
+    .map((group) => ({ ...group, items: filterByRole(group.items, role) }))
+    .filter((group) => group.items.length > 0);
+}
 
-function getMenuByRole(role: UserRole) {
-  switch (role) {
-    case 'admin': return adminMenu;
-    case 'guru': return guruMenu;
-    case 'siswa': return siswaMenu;
-    default: return [];
-  }
+function isMenuActive(href: string, pathname: string) {
+  if (href === '/dashboard') return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function hasActiveChild(item: MenuItem, pathname: string) {
+  return Boolean(item.children?.some((child) => isMenuActive(child.href, pathname)));
+}
+
+function getActiveParents(groups: MenuGroup[], pathname: string) {
+  return groups.flatMap((group) =>
+    group.items
+      .filter((item) => item.children && hasActiveChild(item, pathname))
+      .map((item) => item.href)
+  );
 }
 
 function getIcon(iconName: string) {
@@ -81,10 +143,10 @@ function getIcon(iconName: string) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
         </svg>
       );
-    case 'users':
+    case 'sobat':
       return (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
       );
     case 'academic':
@@ -97,6 +159,31 @@ function getIcon(iconName: string) {
       return (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+      );
+    case 'play':
+      return (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      );
+    case 'project':
+      return (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+      );
+    case 'industry':
+      return (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5a1 1 0 011-1h4a1 1 0 011 1v5M9 9h.01M15 9h.01M9 13h.01M15 13h.01" />
+        </svg>
+      );
+    case 'mentor':
+      return (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
       );
     case 'document':
@@ -159,36 +246,65 @@ function getIcon(iconName: string) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       );
-    case 'user':
-      return (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-        </svg>
-      );
     default:
       return null;
   }
 }
 
+function Chevron({ expanded }: { expanded: boolean }) {
+  return (
+    <svg
+      className={`w-4 h-4 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+    </svg>
+  );
+}
+
 export default function Sidebar({ user }: SidebarProps) {
   const pathname = usePathname();
-  const menu = getMenuByRole(user.role);
+  const groups = useMemo(() => getGroupsByRole(user.role), [user.role]);
   const { open, setOpen } = useSidebar();
+  const [expanded, setExpanded] = useState<string[]>(() => getActiveParents(groups, pathname));
+
+  useEffect(() => {
+    setExpanded((prev) => Array.from(new Set([...prev, ...getActiveParents(groups, pathname)])));
+  }, [pathname, groups]);
+
+  const toggle = (href: string) => {
+    setExpanded((prev) =>
+      prev.includes(href) ? prev.filter((item) => item !== href) : [...prev, href]
+    );
+  };
 
   return (
     <>
-      {/* Desktop sidebar - always visible on lg+ */}
       <aside className="hidden lg:flex w-64 h-screen glass-strong flex-col fixed left-0 top-0 z-40">
-        <SidebarContent user={user} menu={menu} pathname={pathname} />
+        <SidebarContent
+          user={user}
+          groups={groups}
+          pathname={pathname}
+          expanded={expanded}
+          onToggle={toggle}
+        />
       </aside>
 
-      {/* Mobile sidebar - toggleable */}
       <aside
         className={`lg:hidden fixed left-0 top-0 h-full w-64 glass-strong flex flex-col z-50 transition-transform duration-300 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <SidebarContent user={user} menu={menu} pathname={pathname} onNavClick={() => setOpen(false)} />
+        <SidebarContent
+          user={user}
+          groups={groups}
+          pathname={pathname}
+          expanded={expanded}
+          onToggle={toggle}
+          onNavClick={() => setOpen(false)}
+        />
       </aside>
     </>
   );
@@ -196,20 +312,23 @@ export default function Sidebar({ user }: SidebarProps) {
 
 function SidebarContent({
   user,
-  menu,
+  groups,
   pathname,
+  expanded,
+  onToggle,
   onNavClick,
 }: {
   user: { role: UserRole; nama: string; avatar_url?: string };
-  menu: { name: string; href: string; icon: string }[];
+  groups: MenuGroup[];
   pathname: string;
+  expanded: string[];
+  onToggle: (href: string) => void;
   onNavClick?: () => void;
 }) {
   return (
     <>
-      {/* Logo */}
       <div className="p-4 md:p-6 border-b border-white/10">
-        <div className="flex items-center gap-3 group">
+        <Link href="/dashboard" onClick={onNavClick} className="flex items-center gap-3 group">
           <div className="w-10 h-10 rounded-xl overflow-hidden shadow-glow transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 group-hover:shadow-[0_0_25px_rgba(99,102,241,0.6)]">
             <img src="/Logo sobat fusion.png" alt="FUSION Logo" className="w-full h-full object-cover" />
           </div>
@@ -217,54 +336,102 @@ function SidebarContent({
             <h1 className="text-xl font-heading font-bold text-white">FUSION</h1>
             <p className="text-xs text-dark-400 capitalize">{user.role}</p>
           </div>
-        </div>
+        </Link>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 p-3 md:p-4 space-y-1 overflow-y-auto">
-        {menu.map((item) => {
-          const isActive = pathname === item.href;
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              onClick={onNavClick}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 ${
-                isActive
-                  ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
-                  : 'text-dark-300 hover:bg-white/5 hover:text-white border border-transparent'
-              }`}
-            >
-              <span className={isActive ? 'text-blue-400' : 'text-dark-400'}>
-                {getIcon(item.icon)}
-              </span>
-              <span className="font-medium text-sm">{item.name}</span>
-              {isActive && (
-                <div className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-400" />
-              )}
-            </Link>
-          );
-        })}
-      </nav>
+        {groups.map((group) => (
+          <div key={group.label} className="pt-3 first:pt-0">
+            <p className="px-4 pb-2 text-[10px] font-semibold uppercase tracking-wider text-dark-500">
+              {group.label}
+            </p>
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const isActive = isMenuActive(item.href, pathname);
+                const childActive = hasActiveChild(item, pathname);
+                const isExpanded = expanded.includes(item.href);
 
-      {/* User Profile */}
-      <div className="p-3 md:p-4 border-t border-white/10">
-        <div className="flex items-center gap-3 px-4 py-3 glass rounded-xl">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center shrink-0 overflow-hidden">
-            {user.avatar_url ? (
-              <img src={user.avatar_url} alt={user.nama} className="w-full h-full object-cover" />
-            ) : (
-              <span className="text-white font-semibold text-sm">
-                {user.nama.charAt(0).toUpperCase()}
-              </span>
-            )}
+                if (!item.children?.length) {
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={onNavClick}
+                      className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 ${
+                        isActive
+                          ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                          : 'text-dark-300 hover:bg-white/5 hover:text-white border border-transparent'
+                      }`}
+                    >
+                      <span className={isActive ? 'text-blue-400' : 'text-dark-400'}>
+                        {getIcon(item.icon)}
+                      </span>
+                      <span className="font-medium text-sm flex-1 truncate">{item.name}</span>
+                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />}
+                    </Link>
+                  );
+                }
+
+                return (
+                  <div key={item.href}>
+                    <div
+                      className={`flex items-center rounded-xl transition-all duration-300 ${
+                        isActive || childActive
+                          ? 'bg-blue-500/10 border border-blue-500/20'
+                          : 'border border-transparent hover:bg-white/5'
+                      }`}
+                    >
+                      <Link
+                        href={item.href}
+                        onClick={onNavClick}
+                        className={`flex-1 min-w-0 flex items-center gap-3 py-3 pl-4 ${
+                          isActive ? 'text-blue-400' : childActive ? 'text-white' : 'text-dark-300 hover:text-white'
+                        }`}
+                      >
+                        <span className={isActive || childActive ? 'text-blue-400' : 'text-dark-400'}>
+                          {getIcon(item.icon)}
+                        </span>
+                        <span className="font-medium text-sm truncate">{item.name}</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => onToggle(item.href)}
+                        aria-expanded={isExpanded}
+                        aria-label={isExpanded ? `Ciutkan ${item.name}` : `Perluas ${item.name}`}
+                        className="p-3 text-dark-400 hover:text-white transition-colors"
+                      >
+                        <Chevron expanded={isExpanded} />
+                      </button>
+                    </div>
+                    {isExpanded && (
+                      <div className="ml-6 mt-1 pl-3 border-l border-white/10 space-y-1">
+                        {item.children.map((child) => {
+                          const childIsActive = isMenuActive(child.href, pathname);
+                          return (
+                            <Link
+                              key={child.href}
+                              href={child.href}
+                              onClick={onNavClick}
+                              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all duration-300 ${
+                                childIsActive
+                                  ? 'bg-blue-500/15 text-blue-300'
+                                  : 'text-dark-400 hover:bg-white/5 hover:text-white'
+                              }`}
+                            >
+                              <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60" />
+                              <span className="truncate">{child.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-white truncate">{user.nama}</p>
-            <p className="text-xs text-dark-400 truncate capitalize">{user.role}</p>
-          </div>
-        </div>
-      </div>
+        ))}
+      </nav>
     </>
   );
 }

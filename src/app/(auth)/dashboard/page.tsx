@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
-import { User } from '@/lib/types';
+import { ActivityLog, Announcement, Classroom, Schedule, User } from '@/lib/types';
 
 interface Stats {
   totalGuru: number;
@@ -16,11 +16,29 @@ interface Stats {
   totalMateri: number;
 }
 
+interface KajurStats {
+  siswaX: number;
+  siswaXI: number;
+  siswaXII: number;
+  rataNilai: number;
+  progressMateri: number;
+  assessmentAktif: number;
+  kelasAktif: number;
+}
+
 interface TodayEvent {
   id: string;
   title: string;
   event_type: string;
   classroom_nama?: string;
+}
+
+interface GuruDashboardData {
+  classProgress: { id: string; nama: string; progress: number; students: number; materials: number }[];
+  schedules: (Schedule & { classroom_nama?: string })[];
+  attention: { id: string; nama: string; title: string; ratio: number }[];
+  activities: ActivityLog[];
+  announcements: Announcement[];
 }
 
 const EVENT_TYPES: Record<string, { label: string; color: string }> = {
@@ -65,6 +83,13 @@ export default function DashboardPage() {
   const [deadlines, setDeadlines] = useState<DeadlineItem[]>([]);
   const [recentNilai, setRecentNilai] = useState<NilaiItem[]>([]);
   const [todayEvents, setTodayEvents] = useState<TodayEvent[]>([]);
+  const [guruData, setGuruData] = useState<GuruDashboardData>({
+    classProgress: [], schedules: [], attention: [], activities: [], announcements: [],
+  });
+  const [kajurStats, setKajurStats] = useState<KajurStats>({
+    siswaX: 0, siswaXI: 0, siswaXII: 0, rataNilai: 0,
+    progressMateri: 0, assessmentAktif: 0, kelasAktif: 0,
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -92,27 +117,157 @@ export default function DashboardPage() {
         }
 
         if (currentUser?.role === 'guru') {
-          const [kelasRes, assessmentsRes, submissionsRes, materiRes] = await Promise.all([
-            supabase.from('classrooms').select('*', { count: 'exact', head: true }).eq('guru_id', currentUser.id),
-            supabase.from('assessments').select('id').order('created_at', { ascending: false }),
-            supabase.from('submissions').select('id, score, assessment_id'),
-            supabase.from('materials').select('*', { count: 'exact', head: true }),
+          const { data: classData } = await supabase
+            .from('classrooms')
+            .select('id, nama')
+            .eq('guru_id', currentUser.id)
+            .order('nama');
+          const classIds = (classData || []).map((item) => item.id);
+
+          const [membersRes, materialsRes, assessmentsRes, schedulesRes, announcementsRes, activitiesRes] = await Promise.all([
+            classIds.length
+              ? supabase.from('classroom_members').select('classroom_id, student_id').in('classroom_id', classIds)
+              : Promise.resolve({ data: [] as any[] }),
+            classIds.length
+              ? supabase.from('materials').select('id, classroom_id').in('classroom_id', classIds)
+              : Promise.resolve({ data: [] as any[] }),
+            classIds.length
+              ? supabase.from('assessments').select('id, title, max_score, classroom_id').in('classroom_id', classIds)
+              : Promise.resolve({ data: [] as any[] }),
+            supabase.from('schedules').select('*').order('day_of_week').order('start_time'),
+            supabase.from('announcements').select('*').order('created_at', { ascending: false }).limit(3),
+            supabase.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(5),
           ]);
 
-          const assessmentIds = assessmentsRes.data?.map(a => a.id) || [];
-          let belumDinilai = 0;
-          if (assessmentIds.length > 0) {
-            belumDinilai = submissionsRes.data?.filter(s => s.score === null && assessmentIds.includes(s.assessment_id)).length || 0;
-          }
+          const members = membersRes.data || [];
+          const materials = materialsRes.data || [];
+          const assessments = assessmentsRes.data || [];
+          const assessmentIds = assessments.map((item) => item.id);
+          const studentIds = Array.from(new Set(members.map((item) => item.student_id)));
+          const materialIds = materials.map((item) => item.id);
+
+          const [submissionsRes, usersRes, progressRes] = await Promise.all([
+            assessmentIds.length
+              ? supabase.from('submissions').select('id, student_id, assessment_id, score').in('assessment_id', assessmentIds)
+              : Promise.resolve({ data: [] as any[] }),
+            studentIds.length
+              ? supabase.from('users').select('id, nama').in('id', studentIds)
+              : Promise.resolve({ data: [] as any[] }),
+            materialIds.length
+              ? supabase.from('materials_progress').select('id, material_id, student_id').in('material_id', materialIds)
+              : Promise.resolve({ data: [] as any[] }),
+          ]);
+
+          const submissions = submissionsRes.data || [];
+          const userName = new Map((usersRes.data || []).map((item) => [item.id as string, item.nama as string]));
+          const progressRows = progressRes.data || [];
+
+          const classList: Classroom[] = (classData || []) as Classroom[];
+          const classProgress = classList.map((item) => {
+            const classMaterialIds = materials
+              .filter((material) => material.classroom_id === item.id)
+              .map((material) => material.id);
+            const classStudentIds = members
+              .filter((member) => member.classroom_id === item.id)
+              .map((member) => member.student_id);
+            const completed = progressRows.filter(
+              (row) => classMaterialIds.includes(row.material_id) && classStudentIds.includes(row.student_id)
+            ).length;
+            const target = classMaterialIds.length * classStudentIds.length;
+            return {
+              id: item.id,
+              nama: item.nama,
+              students: classStudentIds.length,
+              materials: classMaterialIds.length,
+              progress: target > 0 ? Math.min(100, Math.round((completed / target) * 100)) : 0,
+            };
+          });
+
+          const attentionMap = new Map<string, { id: string; nama: string; title: string; ratio: number }>();
+          submissions.forEach((submission) => {
+            if (submission.score === null || submission.score === undefined) return;
+            const assessment = assessments.find((item) => item.id === submission.assessment_id);
+            const maxScore = Number(assessment?.max_score) || 100;
+            const ratio = Number(submission.score) / maxScore;
+            if (ratio < 0.6) {
+              const current = attentionMap.get(submission.student_id);
+              if (!current || ratio < current.ratio) {
+                attentionMap.set(submission.student_id, {
+                  id: submission.student_id,
+                  nama: userName.get(submission.student_id) || 'Siswa',
+                  title: assessment?.title || 'Assessment',
+                  ratio: Math.round(ratio * 100),
+                });
+              }
+            }
+          });
+
+          const schedules = ((schedulesRes.data || []) as Schedule[])
+            .filter((item) => item.teacher_id === currentUser.id || (item.classroom_id && classIds.includes(item.classroom_id)))
+            .slice(0, 5)
+            .map((item) => ({
+              ...item,
+              classroom_nama: classList.find((kelas) => kelas.id === item.classroom_id)?.nama,
+            }));
 
           setStats({
-            totalGuru: kelasRes.count || 0,
-            totalSiswa: 0,
+            totalGuru: classIds.length,
+            totalSiswa: studentIds.length,
             totalKelas: 0,
             totalMataPelajaran: 0,
             totalAssessment: assessmentIds.length,
-            assessmentBelumDinilai: belumDinilai,
-            totalMateri: materiRes.count || 0,
+            assessmentBelumDinilai: submissions.filter((item) => item.score === null).length,
+            totalMateri: materials.length,
+          });
+          setGuruData({
+            classProgress,
+            schedules,
+            attention: Array.from(attentionMap.values()).sort((a, b) => a.ratio - b.ratio).slice(0, 4),
+            activities: (activitiesRes.data || []) as ActivityLog[],
+            announcements: ((announcementsRes.data || []) as Announcement[]).filter(
+              (item) => item.teacher_id === currentUser.id || !item.classroom_id || classIds.includes(item.classroom_id)
+            ),
+          });
+        }
+
+        if (currentUser?.role === 'kajur') {
+          const [guru, siswa, kelas, mp] = await Promise.all([
+            supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'guru'),
+            supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'siswa'),
+            supabase.from('classrooms').select('*', { count: 'exact', head: true }),
+            supabase.from('subjects').select('*', { count: 'exact', head: true }),
+          ]);
+          setStats({
+            totalGuru: guru.count || 0,
+            totalSiswa: siswa.count || 0,
+            totalKelas: kelas.count || 0,
+            totalMataPelajaran: mp.count || 0,
+            totalAssessment: 0,
+            assessmentBelumDinilai: 0,
+            totalMateri: 0,
+          });
+
+          const [kelasData, penilaianData, materiData, progresData, assessmentData] = await Promise.all([
+            supabase.from('classrooms').select('grade_level, status'),
+            supabase.from('submissions').select('score').not('score', 'is', null),
+            supabase.from('materials').select('id', { count: 'exact', head: true }),
+            supabase.from('materials_progress').select('id', { count: 'exact', head: true }),
+            supabase.from('assessments').select('id', { count: 'exact', head: true }),
+          ]);
+
+          const kelasList = kelasData.data || [];
+          const nilaiList = (penilaianData.data || []).map((s: any) => Number(s.score)).filter((n) => Number.isFinite(n));
+          const totalMateri = materiData.count || 0;
+          const totalProgres = progresData.count || 0;
+
+          setKajurStats({
+            siswaX: kelasList.filter((k: any) => k.grade_level === 10).length,
+            siswaXI: kelasList.filter((k: any) => k.grade_level === 11).length,
+            siswaXII: kelasList.filter((k: any) => k.grade_level === 12).length,
+            rataNilai: nilaiList.length ? Math.round(nilaiList.reduce((a: number, b: number) => a + b, 0) / nilaiList.length) : 0,
+            progressMateri: totalMateri > 0 ? Math.min(100, Math.round((totalProgres / totalMateri) * 100)) : 0,
+            assessmentAktif: assessmentData.count || 0,
+            kelasAktif: kelasList.filter((k: any) => k.status === 'active').length,
           });
         }
 
@@ -420,74 +575,39 @@ export default function DashboardPage() {
   // GURU DASHBOARD
   // ============================================
   if (user?.role === 'guru') {
+    const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const statCards = [
+      { label: 'Kelas Diampu', value: stats.totalGuru, color: 'text-blue-400', bg: 'bg-blue-500/15', href: '/dashboard/kelas' },
+      { label: 'Jumlah Siswa', value: stats.totalSiswa, color: 'text-green-400', bg: 'bg-green-500/15', href: '/dashboard/siswa' },
+      { label: 'Materi Aktif', value: stats.totalMateri, color: 'text-purple-400', bg: 'bg-purple-500/15', href: '/dashboard/materi' },
+      { label: 'Assessment Aktif', value: stats.totalAssessment, color: 'text-indigo-400', bg: 'bg-indigo-500/15', href: '/dashboard/assessment' },
+      { label: 'Belum Dinilai', value: stats.assessmentBelumDinilai, color: 'text-amber-400', bg: 'bg-amber-500/15', href: '/dashboard/penilaian' },
+      { label: 'Jadwal Mengajar', value: guruData.schedules.length, color: 'text-pink-400', bg: 'bg-pink-500/15', href: '/dashboard/jadwal' },
+    ];
+
     return (
       <div className="space-y-6 animate-fade-in">
-        <h1 className="text-2xl font-heading font-bold text-white">Dashboard Guru</h1>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="glass-card">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center">
-                <svg className="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                </svg>
+        <div>
+          <h1 className="text-2xl font-heading font-bold text-white">Dashboard Guru</h1>
+          <p className="text-sm text-dark-400 mt-1">Ringkasan kelas, pembelajaran, dan penilaian yang Anda ampu.</p>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
+          {statCards.map((card) => (
+            <Link key={card.label} href={card.href} className="glass-card-hover group p-4">
+              <div className={`w-10 h-10 rounded-xl ${card.bg} flex items-center justify-center mb-3`}>
+                <span className={`text-xs font-bold ${card.color}`}>{String(card.value).slice(0, 2)}</span>
               </div>
-              <div>
-                <p className="text-sm text-dark-400">Kelas Diampu</p>
-                <p className="text-2xl font-bold text-white">{stats.totalGuru}</p>
-              </div>
-            </div>
-          </div>
-          <div className="glass-card">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-green-500/20 flex items-center justify-center">
-                <svg className="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                </svg>
-              </div>
-              <div>
-                <p className="text-sm text-dark-400">Jumlah Materi</p>
-                <p className="text-2xl font-bold text-white">{stats.totalMateri}</p>
-              </div>
-            </div>
-          </div>
-          <div className="glass-card">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-purple-500/20 flex items-center justify-center">
-                <svg className="w-6 h-6 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                </svg>
-              </div>
-              <div>
-                <p className="text-sm text-dark-400">Total Assessment</p>
-                <p className="text-2xl font-bold text-white">{stats.totalAssessment}</p>
-              </div>
-            </div>
-          </div>
-          <div className="glass-card">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-500/20 flex items-center justify-center">
-                <svg className="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <div>
-                <p className="text-sm text-dark-400">Belum Dinilai</p>
-                <p className={`text-2xl font-bold ${stats.assessmentBelumDinilai > 0 ? 'text-amber-400' : 'text-white'}`}>
-                  {stats.assessmentBelumDinilai}
-                </p>
-              </div>
-            </div>
-          </div>
+              <p className="text-xs text-dark-400 truncate">{card.label}</p>
+              <p className={`text-xl font-bold mt-1 ${card.color}`}>{card.value}</p>
+            </Link>
+          ))}
         </div>
 
         {stats.assessmentBelumDinilai > 0 && (
           <Link href="/dashboard/penilaian" className="block glass-card border-amber-500/30 hover:bg-amber-500/10 transition-all duration-300">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-amber-500/20 flex items-center justify-center">
-                <svg className="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
+              <div className="w-10 h-10 rounded-lg bg-amber-500/20 flex items-center justify-center text-amber-400 font-bold">!</div>
               <div>
                 <p className="font-medium text-amber-300">Ada {stats.assessmentBelumDinilai} submission yang belum dinilai</p>
                 <p className="text-sm text-amber-400/70">Klik untuk menuju halaman penilaian</p>
@@ -495,6 +615,117 @@ export default function DashboardPage() {
             </div>
           </Link>
         )}
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <div className="glass-card xl:col-span-2">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-heading font-semibold text-white">Progress Pembelajaran Kelas</h2>
+              <Link href="/dashboard/progress" className="text-xs text-blue-400 hover:text-blue-300">Detail</Link>
+            </div>
+            {guruData.classProgress.length === 0 ? (
+              <p className="text-sm text-dark-400">Belum ada kelas yang diampu.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {guruData.classProgress.slice(0, 6).map((item) => (
+                  <div key={item.id} className="p-4 glass rounded-xl">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-medium text-white truncate">{item.nama}</p>
+                      <span className="text-sm font-bold text-blue-400">{item.progress}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/10 overflow-hidden mt-3">
+                      <div className="h-full rounded-full bg-blue-500" style={{ width: `${item.progress}%` }} />
+                    </div>
+                    <p className="text-xs text-dark-500 mt-2">{item.students} siswa · {item.materials} materi</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="glass-card">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-heading font-semibold text-white">Jadwal Mengajar</h2>
+              <Link href="/dashboard/jadwal" className="text-xs text-blue-400 hover:text-blue-300">Atur</Link>
+            </div>
+            {guruData.schedules.length === 0 ? (
+              <p className="text-sm text-dark-400">Belum ada jadwal mengajar.</p>
+            ) : (
+              <div className="space-y-3">
+                {guruData.schedules.map((item) => (
+                  <div key={item.id} className="flex items-center gap-3 p-3 glass rounded-xl">
+                    <div className="w-14 h-14 rounded-lg bg-blue-500/15 flex flex-col items-center justify-center shrink-0">
+                      <span className="text-[10px] text-blue-300">{dayNames[item.day_of_week] || '-'}</span>
+                      <span className="text-xs font-semibold text-white">{item.start_time}</span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">{item.title}</p>
+                      <p className="text-xs text-dark-400 truncate">{item.classroom_nama || 'Semua kelas'}{item.room ? ` · ${item.room}` : ''}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="glass-card">
+            <h2 className="font-heading font-semibold text-white mb-4">Siswa Membutuhkan Perhatian</h2>
+            {guruData.attention.length === 0 ? (
+              <p className="text-sm text-dark-400">Belum ada siswa dengan nilai rendah.</p>
+            ) : (
+              <div className="space-y-3">
+                {guruData.attention.map((item) => (
+                  <Link key={item.id} href="/dashboard/nilai" className="flex items-center justify-between gap-3 p-3 glass rounded-xl hover:bg-white/10 transition-colors">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">{item.nama}</p>
+                      <p className="text-xs text-dark-400 truncate">{item.title}</p>
+                    </div>
+                    <span className="text-sm font-bold text-red-400 shrink-0">{item.ratio}%</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="glass-card xl:col-span-2">
+            <h2 className="font-heading font-semibold text-white mb-4">Aktivitas Terbaru</h2>
+            {guruData.activities.length === 0 ? (
+              <p className="text-sm text-dark-400">Belum ada aktivitas tercatat.</p>
+            ) : (
+              <div className="space-y-3">
+                {guruData.activities.map((item) => (
+                  <div key={item.id} className="flex items-start gap-3 p-3 glass rounded-xl">
+                    <span className="w-2 h-2 rounded-full bg-blue-400 mt-2 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-white">{item.description || item.action}</p>
+                      <p className="text-xs text-dark-500 mt-1">
+                        {item.entity_type} · {new Date(item.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="glass-card">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-heading font-semibold text-white">Pengumuman</h2>
+              <Link href="/dashboard/pengumuman" className="text-xs text-blue-400 hover:text-blue-300">Lihat semua</Link>
+            </div>
+            {guruData.announcements.length === 0 ? (
+              <p className="text-sm text-dark-400">Belum ada pengumuman.</p>
+            ) : (
+              <div className="space-y-3">
+                {guruData.announcements.map((item) => (
+                  <div key={item.id} className="p-3 glass rounded-xl">
+                    <p className="text-sm font-medium text-white truncate">{item.title}</p>
+                    <p className="text-xs text-dark-400 mt-1 line-clamp-2">{item.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     );
   }
@@ -602,6 +833,134 @@ export default function DashboardPage() {
             <p className="text-sm text-dark-400">Belum ada data yang ditampilkan</p>
           </div>
         )}
+      </div>
+    );
+  }
+
+  // ============================================
+  // KAJUR DASHBOARD
+  // ============================================
+  if (user?.role === 'kajur') {
+    const cards = [
+      { label: 'Total Siswa RPL', value: stats.totalSiswa, href: '/dashboard/siswa', color: 'green' },
+      { label: 'Total Guru RPL', value: stats.totalGuru, href: '/dashboard/guru', color: 'blue' },
+      { label: 'Total Kelas', value: stats.totalKelas, href: '/dashboard/kelas', color: 'purple' },
+      { label: 'Mapel Aktif', value: stats.totalMataPelajaran, href: '/dashboard/mata-pelajaran', color: 'orange' },
+    ];
+
+    return (
+      <div className="space-y-6 animate-fade-in">
+        <div>
+          <h1 className="text-2xl font-heading font-bold text-white">Dashboard Kajur</h1>
+          <p className="text-sm text-dark-400 mt-1">Monitoring Program Keahlian Rekayasa Perangkat Lunak</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {cards.map((card) => (
+            <Link key={card.label} href={card.href} className="glass-card-hover group">
+              <p className="text-sm text-dark-400">{card.label}</p>
+              <p className="text-2xl font-bold text-white mt-2">{card.value}</p>
+            </Link>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="glass-card">
+            <h2 className="font-heading font-semibold text-white mb-4">Progress per Angkatan</h2>
+            <div className="space-y-4">
+              {[
+                { label: 'Kelas X', value: kajurStats.siswaX },
+                { label: 'Kelas XI', value: kajurStats.siswaXI },
+                { label: 'Kelas XII', value: kajurStats.siswaXII },
+              ].map((item) => (
+                <div key={item.label}>
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="text-dark-300">{item.label}</span>
+                    <span className="text-white font-medium">{item.value} kelas</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-blue-500"
+                      style={{ width: `${stats.totalKelas ? (item.value / stats.totalKelas) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="glass-card">
+            <h2 className="font-heading font-semibold text-white mb-4">Ringkasan Pembelajaran</h2>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between py-2 border-b border-white/10">
+                <span className="text-sm text-dark-400">Rata-rata nilai</span>
+                <span className="font-medium text-white">{kajurStats.rataNilai}</span>
+              </div>
+              <div className="flex items-center justify-between py-2 border-b border-white/10">
+                <span className="text-sm text-dark-400">Penyelesaian materi</span>
+                <span className="font-medium text-white">{kajurStats.progressMateri}%</span>
+              </div>
+              <div className="flex items-center justify-between py-2 border-b border-white/10">
+                <span className="text-sm text-dark-400">Assessment aktif</span>
+                <span className="font-medium text-white">{kajurStats.assessmentAktif}</span>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <span className="text-sm text-dark-400">Kelas aktif</span>
+                <span className="font-medium text-white">{kajurStats.kelasAktif}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="glass-card">
+          <h2 className="font-heading font-semibold text-white mb-4">Monitoring Program</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[
+              { label: 'Materi', href: '/dashboard/monitoring/materi' },
+              { label: 'Assessment', href: '/dashboard/monitoring/assessment' },
+              { label: 'Submission', href: '/dashboard/monitoring/submission' },
+              { label: 'Nilai', href: '/dashboard/monitoring/nilai' },
+            ].map((item) => (
+              <Link key={item.href} href={item.href} className="p-4 glass rounded-xl hover:bg-white/10 transition-colors text-sm text-dark-300 hover:text-white">
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================
+  // MENTOR EKSTERNAL DASHBOARD
+  // ============================================
+  if (user?.role === 'external_mentor') {
+    return (
+      <div className="space-y-6 animate-fade-in">
+        <div>
+          <h1 className="text-2xl font-heading font-bold text-white">Dashboard Mentor</h1>
+          <p className="text-sm text-dark-400 mt-1">Ruang bimbingan siswa RPL</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {['Jadwal Konsultasi', 'Permintaan Bimbingan', 'Sesi Selesai', 'Siswa Dibimbing'].map((label) => (
+            <div key={label} className="glass-card">
+              <p className="text-sm text-dark-400">{label}</p>
+              <p className="text-2xl font-bold text-white mt-2">0</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="glass-card">
+          <h2 className="font-heading font-semibold text-white mb-2">Modul bimbingan sedang disiapkan</h2>
+          <p className="text-sm text-dark-400">
+            Direktori mentor, penugasan, jadwal konsultasi, catatan sesi, dan tindak lanjut akan
+            tersedia pada Sobat Mentor sesuai roadmap PRD.
+          </p>
+          <Link href="/dashboard/profil" className="btn-secondary mt-6 inline-block">
+            Lihat Profil Saya
+          </Link>
+        </div>
       </div>
     );
   }
