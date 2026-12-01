@@ -68,6 +68,7 @@ tetapi **backup database sebelum eksekusi**.
 23. `migration-08-account-status.sql` — **baru**: validasi akun via `account_status` metadata
 24. `migration-09-subject-visibility.sql` — **baru**: Guru/Kajur/Siswa bisa membaca master mata pelajaran (sebelumnya hanya mapel milik sendiri)
 25. `migration-10-project-rls.sql` — **baru**: policy RLS terarah untuk modul Sobat Project pada tabel yang sudah ada (Guru mengelola projeknya, Siswa membaca projek/anggota timnya). Self-contained: fungsi bantu identitas didefinisikan di file ini, tidak bergantung pada `current_teacher_id()`/`current_student_id()` dari migration-04. Tidak membuat tabel baru dan tidak mengubah relasi.
+26. `migration-11-class-join.sql` — **baru**: perbaikan join kelas siswa. Menambah lookup kode kelas terbatas via fungsi `SECURITY DEFINER` dan policy INSERT scoped pada `classroom_members`. RLS `classrooms` tetap dipertahankan; tidak ada tabel/relasi baru.
 
 > Shortcut lama: `apply-all.sql` mencakup langkah 8–14.
 > `migration-05-prd-compat.sql` **tidak** melakukan rename/drop. Aplikasi lama tetap jalan.

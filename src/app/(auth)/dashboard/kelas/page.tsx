@@ -1565,15 +1565,14 @@ function SiswaKelasView() {
         return;
       }
 
-      // Cari kelas berdasarkan kode
-
-      const { data: classroom, error: findError } = await supabase
-        .from('classrooms')
-        .select('*')
-        .eq('kode', cleanCode)
-        .maybeSingle();
+      const { data: matchedClassrooms, error: findError } = await supabase.rpc(
+        'legacy_lookup_classroom_by_code',
+        { p_code: cleanCode }
+      );
 
       if (findError) throw findError;
+
+      const classroom = matchedClassrooms?.[0];
 
       if (!classroom) {
         toast.error(`Kode kelas "${cleanCode}" tidak ditemukan`);
@@ -1615,6 +1614,12 @@ function SiswaKelasView() {
 
       // Refresh data kelas
 
+      const { data: joinedClassroom } = await supabase
+        .from('classrooms')
+        .select('*')
+        .eq('id', classroom.id)
+        .maybeSingle();
+
       const updatedClassrooms = await fetchData();
 
       const enrichedKelas = updatedClassrooms.find(
@@ -1623,10 +1628,8 @@ function SiswaKelasView() {
 
       if (enrichedKelas) {
         await handleSelectKelas(enrichedKelas);
-      } else {
-        await handleSelectKelas({
-          ...classroom,
-        });
+      } else if (joinedClassroom) {
+        await handleSelectKelas(joinedClassroom as Classroom);
       }
 
     } catch (error) {
