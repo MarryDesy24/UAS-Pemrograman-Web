@@ -32,7 +32,6 @@ const allRoles: UserRole[] = ['admin', 'kajur', 'guru', 'siswa', 'external_mento
 const withoutMentor: UserRole[] = ['admin', 'kajur', 'guru', 'siswa'];
 const managementRoles: UserRole[] = ['admin', 'kajur'];
 const classRoles: UserRole[] = ['guru', 'siswa'];
-const moduleRoles: UserRole[] = ['admin', 'kajur', 'guru'];
 
 const sobatMenu: MenuItem = {
   name: 'Sobat',
@@ -64,7 +63,6 @@ const menuGroups: MenuGroup[] = [
           { name: 'Mata Pelajaran', href: '/dashboard/mata-pelajaran', icon: 'book', roles: managementRoles },
           { name: 'Penugasan Guru', href: '/dashboard/penugasan', icon: 'clipboard', roles: managementRoles },
           { name: 'Kelas Saya', href: '/dashboard/kelas', icon: 'academic', roles: classRoles },
-          { name: 'Modul Ajar', href: '/dashboard/modul-ajar', icon: 'folder', roles: moduleRoles },
         ],
       },
     ],

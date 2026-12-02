@@ -12,7 +12,6 @@ const restrictedRoutes: { prefix: string; roles: UserRole[] }[] = [
   { prefix: '/dashboard/verifikasi', roles: ['admin', 'kajur'] },
   { prefix: '/dashboard/penugasan', roles: ['admin', 'kajur'] },
   { prefix: '/dashboard/monitoring', roles: ['admin', 'kajur'] },
-  { prefix: '/dashboard/modul-ajar', roles: ['admin', 'kajur', 'guru'] },
   { prefix: '/dashboard/penilaian', roles: ['guru'] },
   { prefix: '/dashboard/tugas', roles: ['siswa'] },
   { prefix: '/dashboard/nilai', roles: ['siswa'] },

@@ -29,12 +29,6 @@ export const sobatPrograms: SobatProgram[] = [
     roles: withoutMentor,
     links: [
       {
-        name: 'Modul Ajar (Bab)',
-        href: '/dashboard/modul-ajar',
-        description: 'Susun bab pembelajaran dan urutkan materi di dalamnya.',
-        roles: ['admin', 'kajur', 'guru'],
-      },
-      {
         name: 'Materi Pembelajaran',
         href: '/dashboard/materi',
         description: 'Baca materi dan tandai bab yang telah diselesaikan.',

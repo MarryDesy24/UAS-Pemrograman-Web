@@ -339,7 +339,7 @@ export default function MateriPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-dark-300 mb-1">Bab (Modul Ajar)</label>
+                <label className="block text-sm font-medium text-dark-300 mb-1">Bab</label>
                 <select value={formData.module_id} onChange={(e) => setFormData({ ...formData, module_id: e.target.value })} className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-white">
                   <option value="">Tanpa bab</option>
                   {modules
