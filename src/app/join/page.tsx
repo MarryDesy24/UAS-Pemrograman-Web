@@ -171,6 +171,18 @@ function JoinContent() {
           role: 'siswa',
           account_status: 'pending',
         });
+
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          await fetch('/api/profile/ensure-student', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({ userId: user.id }),
+          }).catch(() => {});
+        }
       }
 
       toast.success('Akun berhasil dibuat!');

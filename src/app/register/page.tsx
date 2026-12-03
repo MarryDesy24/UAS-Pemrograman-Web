@@ -56,6 +56,20 @@ export default function RegisterPage() {
           role,
           account_status: 'pending',
         });
+
+        if (role === 'siswa') {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session) {
+            await fetch('/api/profile/ensure-student', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${session.access_token}`,
+              },
+              body: JSON.stringify({ userId: user.id }),
+            }).catch(() => {});
+          }
+        }
       }
 
       toast.success(`Akun ${role} berhasil dibuat!`);

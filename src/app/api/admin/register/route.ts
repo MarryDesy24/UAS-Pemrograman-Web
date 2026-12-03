@@ -74,6 +74,16 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: profileError.message }, { status: 500 });
       }
 
+      if (selectedRole === 'siswa') {
+        const { error: studentError } = await admin
+          .from('students')
+          .upsert({ profile_id: data.user.id }, { onConflict: 'profile_id' });
+
+        if (studentError) {
+          return NextResponse.json({ error: studentError.message }, { status: 500 });
+        }
+      }
+
       if (selectedRole === 'external_mentor') {
         await admin.from('users').update({ account_status: 'pending' }).eq('id', data.user.id);
       }
