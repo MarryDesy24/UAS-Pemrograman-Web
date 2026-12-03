@@ -36,7 +36,7 @@ export default function PenugasanPage() {
 
   const fetchData = async () => {
     const currentUser = await getCurrentUser();
-    setCanManage(currentUser?.role === 'admin' || currentUser?.role === 'kajur');
+    setCanManage(currentUser?.role === 'admin');
 
     const [assignRes, teacherRes, subjectRes, classRes, semesterRes, userRes] = await Promise.all([
       supabase.from('teaching_assignments').select('*').order('created_at', { ascending: false }),
@@ -127,7 +127,7 @@ export default function PenugasanPage() {
 
       {!canManage && (
         <div className="glass-card border border-amber-500/30 p-4 text-sm text-amber-300">
-          Hanya Admin dan Kajur yang dapat mengelola penugasan guru.
+          Mode lihat saja. Hanya Admin yang dapat mengelola penugasan guru.
         </div>
       )}
 

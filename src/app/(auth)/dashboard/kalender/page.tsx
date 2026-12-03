@@ -220,7 +220,12 @@ export default function KalenderPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">Kalender Akademik</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-white">Kalender Akademik</h1>
+          <p className="text-sm text-dark-400 mt-1">
+            {canManage ? 'Kelola agenda akademik sekolah dan kelas.' : 'Mode lihat saja — agenda akademik sekolah.'}
+          </p>
+        </div>
         {canManage && (
           <button onClick={() => openCreateModal()} className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-sm">
             + Tambah Event
@@ -341,7 +346,7 @@ export default function KalenderPage() {
                             <p className="text-xs text-blue-400 mt-1">{event.classroom_nama}</p>
                           )}
                         </div>
-                        {canManage && event.created_by === user?.id && (
+                        {canManage && (user?.role === 'admin' || event.created_by === user?.id) && (
                           <div className="flex gap-1 shrink-0">
                             <button onClick={() => handleEdit(event)} className="p-1 hover:bg-white/10 rounded text-dark-400 hover:text-white">
                               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

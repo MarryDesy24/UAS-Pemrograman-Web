@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { getCurrentUser } from '@/lib/auth';
 import { User } from '@/lib/types';
 import toast from 'react-hot-toast';
 
 export default function SiswaPage() {
   const [siswa, setSiswa] = useState<User[]>([]);
+  const [currentRole, setCurrentRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingSiswa, setEditingSiswa] = useState<User | null>(null);
@@ -21,7 +23,12 @@ export default function SiswaPage() {
     fetchSiswa();
   }, []);
 
+  const canManage = currentRole === 'admin';
+
   const fetchSiswa = async () => {
+    const current = await getCurrentUser();
+    setCurrentRole(current?.role ?? null);
+
     const { data, error } = await supabase
       .from('users')
       .select('*')
@@ -115,18 +122,27 @@ export default function SiswaPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white">Manajemen Siswa</h1>
-        <button
-          onClick={() => {
-            setEditingSiswa(null);
-            setFormData({ nama: '', email: '', password: '' });
-            setShowModal(true);
-          }}
-          className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-        >
-          + Tambah Siswa
-        </button>
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-white">
+            {canManage ? 'Manajemen Siswa' : 'Direktori Siswa'}
+          </h1>
+          <p className="text-sm text-dark-400 mt-1">
+            {canManage ? 'Kelola akun siswa di sekolah.' : 'Mode lihat saja. Hanya Admin yang dapat mengelola akun siswa.'}
+          </p>
+        </div>
+        {canManage && (
+          <button
+            onClick={() => {
+              setEditingSiswa(null);
+              setFormData({ nama: '', email: '', password: '' });
+              setShowModal(true);
+            }}
+            className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+          >
+            + Tambah Siswa
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -141,7 +157,9 @@ export default function SiswaPage() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">No</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">Nama</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">Email</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">Aksi</th>
+                {canManage && (
+                  <th className="px-6 py-3 text-left text-xs font-medium text-dark-400 uppercase">Aksi</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
@@ -150,6 +168,7 @@ export default function SiswaPage() {
                   <td className="px-6 py-4 text-sm text-white">{index + 1}</td>
                   <td className="px-6 py-4 text-sm text-white">{s.nama}</td>
                   <td className="px-6 py-4 text-sm text-dark-400">{s.email}</td>
+                  {canManage && (
                   <td className="px-6 py-4 text-sm space-x-2">
                     <button
                       onClick={() => handleEdit(s)}
@@ -171,6 +190,7 @@ export default function SiswaPage() {
                       Hapus
                     </button>
                   </td>
+                  )}
                 </tr>
               ))}
             </tbody>

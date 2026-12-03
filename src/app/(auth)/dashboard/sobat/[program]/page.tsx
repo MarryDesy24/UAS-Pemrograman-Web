@@ -28,6 +28,18 @@ export default function SobatProgramPage() {
     );
   }
 
+  if (role && !program.roles.includes(role)) {
+    return (
+      <div className="space-y-4 animate-fade-in">
+        <h1 className="text-2xl font-bold text-white">Akses ditolak</h1>
+        <p className="text-sm text-dark-400">Program {program.name} tidak tersedia untuk peran Anda.</p>
+        <Link href="/dashboard/sobat" className="btn-primary inline-block">
+          Kembali ke Sobat
+        </Link>
+      </div>
+    );
+  }
+
   const links = role ? getSobatLinks(program, role) : [];
 
   return (

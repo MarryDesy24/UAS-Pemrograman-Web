@@ -74,11 +74,18 @@ export default function JadwalPage() {
 
     setClassrooms(classroomList);
 
-    const { data: scheduleData, error } = await supabase
+    let scheduleQuery = supabase
       .from('schedules')
       .select('*')
       .order('day_of_week')
       .order('start_time');
+
+    if (current.role !== 'admin') {
+      const ids = classroomList.map((c) => c.id);
+      scheduleQuery = scheduleQuery.in('classroom_id', ids.length > 0 ? ids : ['___none___']);
+    }
+
+    const { data: scheduleData, error } = await scheduleQuery;
 
     if (error) {
       toast.error('Gagal memuat jadwal');
@@ -179,7 +186,13 @@ export default function JadwalPage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Jadwal Pelajaran</h1>
           <p className="text-sm text-dark-400 mt-1">
-            {canManage ? 'Kelola jadwal pelajaran kelas.' : 'Jadwal belajar Anda.'}
+            {canManage
+              ? 'Kelola jadwal pelajaran kelas.'
+              : user?.role === 'siswa'
+                ? 'Jadwal belajar kelas Anda.'
+                : user?.role === 'kajur'
+                  ? 'Mode lihat saja — jadwal seluruh kelas.'
+                  : 'Jadwal kelas binaan Anda.'}
           </p>
         </div>
         {canManage && (

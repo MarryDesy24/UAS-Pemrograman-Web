@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { getCurrentUser } from '@/lib/auth';
 import { Submission, RubricCriterion, RubricScore } from '@/lib/types';
 import toast from 'react-hot-toast';
 
@@ -16,6 +17,7 @@ interface EnrichedSubmission extends Submission {
 export default function PenilaianPage() {
   const [submissions, setSubmissions] = useState<EnrichedSubmission[]>([]);
   const [loading, setLoading] = useState(true);
+  const [role, setRole] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [selectedSubmission, setSelectedSubmission] = useState<EnrichedSubmission | null>(null);
   const [formData, setFormData] = useState({ score: 0, feedback: '' });
@@ -26,6 +28,8 @@ export default function PenilaianPage() {
   useEffect(() => { fetchData(); }, []);
 
   const fetchData = async () => {
+    const current = await getCurrentUser();
+    setRole(current?.role ?? null);
     const { data: user } = await supabase.auth.getUser();
     if (!user.user) { setLoading(false); return; }
 
@@ -153,6 +157,17 @@ export default function PenilaianPage() {
     const total = rubricCriteria.reduce((acc, c) => acc + (next[c.id] || 0), 0);
     setFormData((prev) => ({ ...prev, score: total }));
   };
+
+  if (role !== null && role !== 'guru' && role !== 'admin') {
+    return (
+      <div className="glass-card text-center py-12">
+        <p className="text-red-400 font-medium">Halaman ini hanya untuk Guru dan Admin.</p>
+        <button onClick={() => { window.location.href = '/dashboard'; }} className="btn-primary mt-4">
+          Kembali ke Dashboard
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

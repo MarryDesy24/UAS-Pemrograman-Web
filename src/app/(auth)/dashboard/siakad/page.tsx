@@ -1,59 +1,52 @@
-import Link from 'next/link';
+'use client';
 
-const academicMenus = [
-  {
-    title: 'Data Siswa',
-    description: 'Kelola data siswa Program Keahlian RPL.',
-    href: '/dashboard/siswa',
-  },
-  {
-    title: 'Data Guru',
-    description: 'Kelola data guru dan bidang keahliannya.',
-    href: '/dashboard/guru',
-  },
-  {
-    title: 'Data Kelas',
-    description: 'Kelola kelas akademik resmi per tahun ajaran.',
-    href: '/dashboard/kelas',
-  },
-  {
-    title: 'Mata Pelajaran RPL',
-    description: 'Master mata pelajaran untuk seluruh program SOBAT.',
-    href: '/dashboard/mata-pelajaran',
-  },
-  {
-    title: 'Penugasan Guru',
-    description: 'Penugasan guru pada mata pelajaran dan kelas.',
-    href: '/dashboard/penugasan',
-  },
-  {
-    title: 'Tahun Ajaran',
-    description: 'Periode tahun ajaran aktif dan arsipnya.',
-    comingSoon: true,
-  },
-  {
-    title: 'Semester',
-    description: 'Semester ganjil dan genap pada setiap tahun ajaran.',
-    comingSoon: true,
-  },
-  {
-    title: 'Jadwal Pelajaran',
-    description: 'Jadwal mengajar dan belajar per kelas.',
-    href: '/dashboard/jadwal',
-  },
-  {
-    title: 'Kalender Akademik',
-    description: 'Agenda akademik, ujian, dan libur sekolah.',
-    href: '/dashboard/kalender',
-  },
-  {
-    title: 'Nilai Akademik',
-    description: 'Rekapitulasi nilai akademik siswa.',
-    href: '/dashboard/nilai',
-  },
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { getCurrentUser } from '@/lib/auth';
+import { UserRole } from '@/lib/types';
+
+type AcademicMenu = {
+  title: string;
+  description: string;
+  href?: string;
+  comingSoon?: boolean;
+  roles: UserRole[];
+};
+
+const allRoles: UserRole[] = ['admin', 'kajur', 'guru', 'siswa', 'external_mentor'];
+const withoutMentor: UserRole[] = ['admin', 'kajur', 'guru', 'siswa'];
+const managementRoles: UserRole[] = ['admin', 'kajur'];
+const adminOnly: UserRole[] = ['admin'];
+const teacherRoles: UserRole[] = ['admin', 'guru'];
+const studentOnly: UserRole[] = ['siswa'];
+
+const academicMenus: AcademicMenu[] = [
+  { title: 'Data Siswa', description: 'Kelola data siswa Program Keahlian RPL.', href: '/dashboard/siswa', roles: managementRoles },
+  { title: 'Data Guru', description: 'Kelola data guru dan bidang keahliannya.', href: '/dashboard/guru', roles: adminOnly },
+  { title: 'Data Kelas', description: 'Kelola kelas akademik resmi per tahun ajaran.', href: '/dashboard/kelas', roles: withoutMentor },
+  { title: 'Mata Pelajaran RPL', description: 'Master mata pelajaran untuk seluruh program SOBAT.', href: '/dashboard/mata-pelajaran', roles: managementRoles },
+  { title: 'Penugasan Guru', description: 'Penugasan guru pada mata pelajaran dan kelas.', href: '/dashboard/penugasan', roles: adminOnly },
+  { title: 'Tahun Ajaran', description: 'Periode tahun ajaran aktif dan arsipnya.', comingSoon: true, roles: managementRoles },
+  { title: 'Semester', description: 'Semester ganjil dan genap pada setiap tahun ajaran.', comingSoon: true, roles: managementRoles },
+  { title: 'Jadwal Pelajaran', description: 'Jadwal mengajar dan belajar per kelas.', href: '/dashboard/jadwal', roles: allRoles },
+  { title: 'Kalender Akademik', description: 'Agenda akademik, ujian, dan libur sekolah.', href: '/dashboard/kalender', roles: withoutMentor },
+  { title: 'Nilai Saya', description: 'Rekapitulasi nilai akademik Anda.', href: '/dashboard/nilai', roles: studentOnly },
+  { title: 'Penilaian Siswa', description: 'Rekapitulasi dan penilaian hasil belajar siswa.', href: '/dashboard/penilaian', roles: teacherRoles },
 ];
 
 export default function SiakadPage() {
+  const [role, setRole] = useState<UserRole | null>(null);
+
+  useEffect(() => {
+    const load = async () => {
+      const current = await getCurrentUser();
+      setRole(current?.role ?? null);
+    };
+    load();
+  }, []);
+
+  const menus = role ? academicMenus.filter((menu) => menu.roles.includes(role)) : [];
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
@@ -64,7 +57,7 @@ export default function SiakadPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {academicMenus.map((menu) => {
+        {menus.map((menu) => {
           const content = (
             <>
               <div className="flex items-start justify-between gap-3">

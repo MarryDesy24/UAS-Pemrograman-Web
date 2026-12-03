@@ -32,7 +32,7 @@ export default function AdminMonitoring({ type }: Props) {
   const fetchData = async () => {
     const user = await getCurrentUser();
 
-    if (!user || user.role !== 'admin') {
+    if (!user || (user.role !== 'admin' && user.role !== 'kajur')) {
       setAuthorized(false);
       setLoading(false);
       return;
@@ -109,7 +109,7 @@ export default function AdminMonitoring({ type }: Props) {
   if (!authorized) {
     return (
       <div className="glass-card text-center py-12">
-        <p className="text-red-400 font-medium">Akses ditolak. Halaman ini hanya untuk admin.</p>
+        <p className="text-red-400 font-medium">Akses ditolak. Halaman ini hanya untuk Admin dan Kajur.</p>
         <button onClick={() => router.push('/dashboard')} className="btn-primary mt-4">
           Kembali ke Dashboard
         </button>

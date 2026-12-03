@@ -173,6 +173,12 @@ export default function PengumumanPage() {
           {isAdmin && (
             <p className="text-sm text-dark-400 mt-1">Kelola pengumuman sekolah dan kelas.</p>
           )}
+          {isGuru && (
+            <p className="text-sm text-dark-400 mt-1">Buat dan kelola pengumuman untuk kelas Anda.</p>
+          )}
+          {!canCreate && (
+            <p className="text-sm text-dark-400 mt-1">Mode lihat saja — pengumuman yang ditujukan kepada Anda.</p>
+          )}
         </div>
         {canCreate && (
           <button

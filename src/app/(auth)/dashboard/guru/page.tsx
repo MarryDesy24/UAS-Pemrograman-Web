@@ -29,7 +29,7 @@ export default function GuruPage() {
     load();
   }, []);
 
-  const canManage = currentRole === 'admin' || currentRole === 'kajur';
+  const canManage = currentRole === 'admin';
 
   const fetchGuru = async () => {
     const { data, error } = await supabase

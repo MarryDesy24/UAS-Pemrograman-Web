@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { getCurrentUser } from '@/lib/auth';
 import { Assessment, Classroom, AssessmentType, AssessmentQuestion, RubricCriterion } from '@/lib/types';
 import QuestionBuilder from '@/components/QuestionBuilder';
 import toast from 'react-hot-toast';
@@ -10,6 +11,7 @@ export default function AssessmentPage() {
   const [assessments, setAssessments] = useState<(Assessment & { classroom_nama?: string; question_count?: number })[]>([]);
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const [loading, setLoading] = useState(true);
+  const [role, setRole] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [editingAssessment, setEditingAssessment] = useState<Assessment | null>(null);
   const [formData, setFormData] = useState({
@@ -36,6 +38,8 @@ export default function AssessmentPage() {
   }, []);
 
   const fetchData = async () => {
+    const current = await getCurrentUser();
+    setRole(current?.role ?? null);
     const { data: user } = await supabase.auth.getUser();
 
     const [assessmentsRes, classroomsRes] = await Promise.all([
@@ -282,6 +286,17 @@ export default function AssessmentPage() {
     };
     return colors[type] || 'bg-white/10 text-dark-400';
   };
+
+  if (role !== null && role !== 'guru' && role !== 'admin') {
+    return (
+      <div className="glass-card text-center py-12">
+        <p className="text-red-400 font-medium">Halaman ini hanya untuk Guru dan Admin.</p>
+        <button onClick={() => { window.location.href = '/dashboard'; }} className="btn-primary mt-4">
+          Kembali ke Dashboard
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

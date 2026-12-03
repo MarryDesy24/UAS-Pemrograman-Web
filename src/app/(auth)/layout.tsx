@@ -10,16 +10,29 @@ import { User, UserRole } from '@/lib/types';
 
 const restrictedRoutes: { prefix: string; roles: UserRole[] }[] = [
   { prefix: '/dashboard/siswa', roles: ['admin', 'kajur'] },
-  { prefix: '/dashboard/verifikasi', roles: ['admin', 'kajur'] },
-  { prefix: '/dashboard/penugasan', roles: ['admin', 'kajur'] },
+  { prefix: '/dashboard/guru', roles: ['admin'] },
+  { prefix: '/dashboard/verifikasi', roles: ['admin'] },
+  { prefix: '/dashboard/penugasan', roles: ['admin'] },
+  { prefix: '/dashboard/mata-pelajaran', roles: ['admin', 'kajur'] },
   { prefix: '/dashboard/monitoring', roles: ['admin', 'kajur'] },
-  { prefix: '/dashboard/penilaian', roles: ['guru'] },
+  { prefix: '/dashboard/aktivitas', roles: ['admin', 'kajur'] },
+  { prefix: '/dashboard/penilaian', roles: ['admin', 'guru'] },
+  { prefix: '/dashboard/assessment', roles: ['admin', 'guru'] },
+  { prefix: '/dashboard/materi', roles: ['admin', 'guru', 'siswa'] },
+  { prefix: '/dashboard/siakad', roles: ['admin', 'kajur', 'guru', 'siswa'] },
+  { prefix: '/dashboard/progress', roles: ['admin', 'kajur', 'guru', 'siswa'] },
+  { prefix: '/dashboard/gamifikasi', roles: ['admin', 'kajur', 'guru', 'siswa'] },
+  { prefix: '/dashboard/statistik', roles: ['admin', 'kajur', 'guru', 'siswa'] },
+  { prefix: '/dashboard/kalender', roles: ['admin', 'kajur', 'guru', 'siswa'] },
+  { prefix: '/dashboard/pengumuman', roles: ['admin', 'kajur', 'guru', 'siswa'] },
   { prefix: '/dashboard/tugas', roles: ['siswa'] },
   { prefix: '/dashboard/nilai', roles: ['siswa'] },
 ];
 
+const sortedRestrictedRoutes = [...restrictedRoutes].sort((a, b) => b.prefix.length - a.prefix.length);
+
 function isRouteAllowed(pathname: string, role: UserRole) {
-  const match = restrictedRoutes.find(
+  const match = sortedRestrictedRoutes.find(
     (route) => pathname === route.prefix || pathname.startsWith(`${route.prefix}/`)
   );
   return !match || match.roles.includes(role);

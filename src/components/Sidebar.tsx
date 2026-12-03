@@ -32,6 +32,9 @@ const allRoles: UserRole[] = ['admin', 'kajur', 'guru', 'siswa', 'external_mento
 const withoutMentor: UserRole[] = ['admin', 'kajur', 'guru', 'siswa'];
 const managementRoles: UserRole[] = ['admin', 'kajur'];
 const classRoles: UserRole[] = ['guru', 'siswa'];
+const adminOnly: UserRole[] = ['admin'];
+const teacherRoles: UserRole[] = ['admin', 'guru'];
+const studentOnly: UserRole[] = ['siswa'];
 
 const sobatMenu: MenuItem = {
   name: 'Sobat',
@@ -57,12 +60,17 @@ const menuGroups: MenuGroup[] = [
         icon: 'academic',
         roles: withoutMentor,
         children: [
-          { name: 'Verifikasi Akun', href: '/dashboard/verifikasi', icon: 'clipboard', roles: managementRoles },
-          { name: 'Manajemen Guru', href: '/dashboard/guru', icon: 'mentor', roles: managementRoles },
-          { name: 'Manajemen Siswa', href: '/dashboard/siswa', icon: 'book', roles: managementRoles },
+          { name: 'Verifikasi Akun', href: '/dashboard/verifikasi', icon: 'clipboard', roles: adminOnly },
+          { name: 'Direktori Guru', href: '/dashboard/guru', icon: 'mentor', roles: adminOnly },
+          { name: 'Direktori Siswa', href: '/dashboard/siswa', icon: 'book', roles: managementRoles },
           { name: 'Mata Pelajaran', href: '/dashboard/mata-pelajaran', icon: 'book', roles: managementRoles },
-          { name: 'Penugasan Guru', href: '/dashboard/penugasan', icon: 'clipboard', roles: managementRoles },
+          { name: 'Penugasan Guru', href: '/dashboard/penugasan', icon: 'clipboard', roles: adminOnly },
           { name: 'Kelas Saya', href: '/dashboard/kelas', icon: 'academic', roles: classRoles },
+          { name: 'Materi Pembelajaran', href: '/dashboard/materi', icon: 'folder', roles: classRoles },
+          { name: 'Assessment', href: '/dashboard/assessment', icon: 'clipboard', roles: teacherRoles },
+          { name: 'Penilaian', href: '/dashboard/penilaian', icon: 'star', roles: teacherRoles },
+          { name: 'Tugas Saya', href: '/dashboard/tugas', icon: 'document', roles: studentOnly },
+          { name: 'Nilai Saya', href: '/dashboard/nilai', icon: 'star', roles: studentOnly },
         ],
       },
     ],
@@ -78,9 +86,9 @@ const menuGroups: MenuGroup[] = [
         name: 'Analytics / Progress Belajar',
         href: '/dashboard/progress',
         icon: 'chart',
-        roles: allRoles,
+        roles: withoutMentor,
         children: [
-          { name: 'Gamifikasi', href: '/dashboard/gamifikasi', icon: 'star', roles: allRoles },
+          { name: 'Gamifikasi', href: '/dashboard/gamifikasi', icon: 'star', roles: withoutMentor },
           { name: 'Riwayat Aktivitas', href: '/dashboard/aktivitas', icon: 'history', roles: managementRoles },
           { name: 'Monitor Assessment', href: '/dashboard/monitoring/assessment', icon: 'clipboard', roles: managementRoles },
           { name: 'Monitor Submission', href: '/dashboard/monitoring/submission', icon: 'document', roles: managementRoles },
@@ -88,7 +96,7 @@ const menuGroups: MenuGroup[] = [
           { name: 'Monitor Materi', href: '/dashboard/monitoring/materi', icon: 'folder', roles: managementRoles },
         ],
       },
-      { name: 'Statistik', href: '/dashboard/statistik', icon: 'chart', roles: allRoles },
+      { name: 'Statistik', href: '/dashboard/statistik', icon: 'chart', roles: withoutMentor },
       { name: 'Notifikasi', href: '/dashboard/notifikasi', icon: 'bell', roles: allRoles },
     ],
   },
@@ -96,7 +104,7 @@ const menuGroups: MenuGroup[] = [
     label: 'Informasi',
     items: [
       { name: 'Pengumuman', href: '/dashboard/pengumuman', icon: 'megaphone', roles: withoutMentor },
-      { name: 'Kalender Akademik', href: '/dashboard/kalender', icon: 'calendar', roles: allRoles },
+      { name: 'Kalender Akademik', href: '/dashboard/kalender', icon: 'calendar', roles: withoutMentor },
       { name: 'Jadwal', href: '/dashboard/jadwal', icon: 'clock', roles: allRoles },
     ],
   },

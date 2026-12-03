@@ -708,7 +708,7 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-3">
                 {guruData.attention.map((item) => (
-                  <Link key={item.id} href="/dashboard/nilai" className="flex items-center justify-between gap-3 p-3 glass rounded-xl hover:bg-white/10 transition-colors">
+                  <Link key={item.id} href="/dashboard/penilaian" className="flex items-center justify-between gap-3 p-3 glass rounded-xl hover:bg-white/10 transition-colors">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-white truncate">{item.nama}</p>
                       <p className="text-xs text-dark-400 truncate">{item.title}</p>

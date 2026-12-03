@@ -30,7 +30,7 @@ export default function StatistikPage() {
       return;
     }
 
-    if (current.role === 'admin') {
+    if (current.role === 'admin' || current.role === 'kajur') {
       const [guruRes, siswaRes, kelasRes, mapelRes, subRes] = await Promise.all([
         supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'guru'),
         supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'siswa'),
@@ -179,9 +179,11 @@ export default function StatistikPage() {
         <p className="text-sm text-dark-400 mt-1">
           {user?.role === 'admin'
             ? 'Statistik sekolah secara keseluruhan.'
-            : user?.role === 'guru'
-              ? 'Statistik kelas yang Anda ampu.'
-              : 'Statistik belajar pribadi Anda.'}
+            : user?.role === 'kajur'
+              ? 'Statistik sekolah untuk pemantauan (mode lihat saja).'
+              : user?.role === 'guru'
+                ? 'Statistik kelas yang Anda ampu.'
+                : 'Statistik belajar pribadi Anda.'}
         </p>
       </div>
 
