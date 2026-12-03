@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from 'react-hot-toast';
+import ChatbotWidget from '@/components/ChatbotWidget';
 
 export const metadata: Metadata = {
   title: 'FUSION - Platform Pembelajaran Sekolah',
@@ -16,6 +17,7 @@ export default function RootLayout({
     <html lang="id">
       <body className="bg-dark-900 text-dark-200 font-body antialiased">
         {children}
+        <ChatbotWidget />
         <Toaster
           position="top-right"
           toastOptions={{
