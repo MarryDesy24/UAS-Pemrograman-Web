@@ -142,6 +142,10 @@ export default function SobatProjectPage() {
   const [rubrics, setRubrics] = useState<RubricRow[]>([]);
   const [caseStudies, setCaseStudies] = useState<CaseStudyRow[]>([]);
   const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [teachers, setTeachers] = useState<{ id: string; nama: string }[]>([]);
+  const [myTeamIds, setMyTeamIds] = useState<Set<string>>(new Set());
+  const [submittingMilestone, setSubmittingMilestone] = useState<string | null>(null);
+  const [submitForm, setSubmitForm] = useState({ file_url: '', evidence_url: '' });
   const [activeTab, setActiveTab] = useState<'projects' | 'cases' | 'review'>('projects');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -149,6 +153,7 @@ export default function SobatProjectPage() {
     title: '',
     description: '',
     objectives: '',
+    teacher_id: '',
     learning_class_id: '',
     case_study_id: '',
     start_date: '',
@@ -172,6 +177,8 @@ export default function SobatProjectPage() {
     }
 
     let tid: string | null = null;
+    let sid: string | null = null;
+
     if (current.role === 'guru') {
       const { data } = await supabase
         .from('teachers')
@@ -182,10 +189,21 @@ export default function SobatProjectPage() {
       setTeacherId(tid);
     }
 
-    const [projectsRes, casesRes, classesRes] = await Promise.all([
+    if (current.role === 'siswa') {
+      const { data } = await supabase
+        .from('students')
+        .select('id')
+        .eq('profile_id', current.id)
+        .maybeSingle();
+      sid = data?.id ?? null;
+    }
+
+    const [projectsRes, casesRes, classesRes, teachersRes, guruNamesRes] = await Promise.all([
       supabase.from('projects').select('*').order('created_at', { ascending: false }),
       supabase.from('case_studies').select('*').order('created_at', { ascending: false }),
       supabase.from('learning_classes').select('id, class_name').order('class_name'),
+      supabase.from('teachers').select('id, profile_id'),
+      supabase.from('users').select('id, nama').eq('role', 'guru'),
     ]);
 
     if (projectsRes.error) {
@@ -194,9 +212,28 @@ export default function SobatProjectPage() {
     if (casesRes.error) setLoadError((prev) => prev || casesRes.error!.message);
     if (classesRes.error) setLoadError((prev) => prev || classesRes.error!.message);
 
+    const guruName = new Map((guruNamesRes.data || []).map((item) => [item.id as string, item.nama as string]));
+    setTeachers((teachersRes.data || []).map((item) => ({
+      id: item.id,
+      nama: guruName.get(item.profile_id) || 'Guru',
+    })));
+
     let projectList = (projectsRes.data || []) as ProjectRow[];
     if (current.role === 'guru' && tid) {
       projectList = projectList.filter((project) => project.teacher_id === tid);
+    }
+    if (current.role === 'siswa') {
+      if (!sid) {
+        projectList = [];
+      } else {
+        const { data: member } = await supabase
+          .from('learning_class_members')
+          .select('learning_class_id')
+          .eq('student_id', sid)
+          .eq('status', 'active');
+        const classIds = (member || []).map((item) => item.learning_class_id);
+        projectList = projectList.filter((project) => classIds.includes(project.learning_class_id));
+      }
     }
     setProjects(projectList);
     setCaseStudies((casesRes.data || []) as CaseStudyRow[]);
@@ -206,6 +243,7 @@ export default function SobatProjectPage() {
     if (ids.length === 0) {
       setMilestones([]);
       setTeams([]);
+      setMyTeamIds(new Set());
       setSubmissions([]);
       setRubrics([]);
       setLoading(false);
@@ -223,18 +261,18 @@ export default function SobatProjectPage() {
     setMilestones(milestoneList);
     setRubrics((rubricsRes.data || []) as RubricRow[]);
 
+    let submissionList: SubmissionRow[] = [];
     if (milestoneIds.length > 0) {
       const submissionsRes = await supabase
         .from('milestone_submissions')
         .select('*')
         .in('milestone_id', milestoneIds)
         .order('submitted_at', { ascending: false });
-      setSubmissions((submissionsRes.data || []) as SubmissionRow[]);
-    } else {
-      setSubmissions([]);
+      submissionList = (submissionsRes.data || []) as SubmissionRow[];
     }
 
     const teamList = (teamsRes.data || []) as Omit<TeamRow, 'supervisor_name' | 'members'>[];
+    let allowedTeamIds = new Set(teamList.map((team) => team.id));
     if (teamList.length > 0) {
       const teamIds = teamList.map((team) => team.id);
       const supervisorIds = teamList.map((team) => team.supervisor_teacher_id);
@@ -261,8 +299,19 @@ export default function SobatProjectPage() {
       const teacherProfile = new Map((supervisorsRes.data || []).map((item) => [item.id as string, item.profile_id as string]));
       const studentProfile = new Map((studentsRes.data || []).map((item) => [item.id as string, item.profile_id as string]));
 
+      if (current.role === 'siswa' && sid) {
+        allowedTeamIds = new Set(
+          (membersRes.data || [])
+            .filter((member) => member.student_id === sid)
+            .map((member) => member.team_id)
+        );
+      }
+      setMyTeamIds(allowedTeamIds);
+
       setTeams(
-        teamList.map((team) => ({
+        teamList
+          .filter((team) => allowedTeamIds.has(team.id))
+          .map((team) => ({
           ...team,
           supervisor_name: userName.get(teacherProfile.get(team.supervisor_teacher_id) || '') || 'Guru pembimbing',
           members: (membersRes.data || [])
@@ -274,8 +323,15 @@ export default function SobatProjectPage() {
         }))
       );
     } else {
+      setMyTeamIds(new Set());
       setTeams([]);
     }
+
+    setSubmissions(
+      current.role === 'siswa'
+        ? submissionList.filter((submission) => allowedTeamIds.has(submission.team_id))
+        : submissionList
+    );
 
     setLoading(false);
   }, []);
@@ -312,6 +368,7 @@ export default function SobatProjectPage() {
       title: caseMap.get(caseStudyId)?.title || '',
       description: '',
       objectives: '',
+      teacher_id: teachers[0]?.id || '',
       learning_class_id: classes[0]?.id || '',
       case_study_id: caseStudyId,
       start_date: '',
@@ -330,6 +387,10 @@ export default function SobatProjectPage() {
       toast.error('Data guru belum terhubung. Hubungi admin terlebih dahulu.');
       return;
     }
+    if (user?.role === 'admin' && !form.teacher_id) {
+      toast.error('Pilih guru pembimbing terlebih dahulu.');
+      return;
+    }
 
     setSaving(true);
     const { data: created, error } = await supabase
@@ -340,7 +401,7 @@ export default function SobatProjectPage() {
         objectives: form.objectives.trim() || null,
         learning_class_id: form.learning_class_id,
         case_study_id: form.case_study_id || null,
-        teacher_id: user?.role === 'guru' ? teacherId : user?.id,
+        teacher_id: user?.role === 'guru' ? teacherId : form.teacher_id,
         start_date: form.start_date || null,
         deadline: form.deadline || null,
         status: 'planning',
@@ -411,6 +472,38 @@ export default function SobatProjectPage() {
     await load();
   };
 
+  const handleSubmitMilestone = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const team = selectedTeams.find((item) => myTeamIds.has(item.id));
+    if (!team) {
+      toast.error('Anda belum bergabung dalam tim pada projek ini.');
+      return;
+    }
+    if (!submitForm.file_url.trim() && !submitForm.evidence_url.trim()) {
+      toast.error('Isi tautan dokumen atau bukti terlebih dahulu.');
+      return;
+    }
+
+    setSaving(true);
+    const { error } = await supabase.from('milestone_submissions').insert({
+      milestone_id: submittingMilestone,
+      team_id: team.id,
+      submitted_by: user?.id ?? null,
+      file_url: submitForm.file_url.trim() || null,
+      evidence_url: submitForm.evidence_url.trim() || null,
+      status: 'waiting_review',
+    });
+    setSaving(false);
+
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success('Pengumpulan terkirim. Menunggu review guru.');
+    setSubmittingMilestone(null);
+    await load();
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -431,7 +524,9 @@ export default function SobatProjectPage() {
         <div>
           <h1 className="text-2xl font-heading font-bold text-white">Sobat Project</h1>
           <p className="text-sm text-dark-400 mt-1 max-w-2xl">
-            Kelola projek pembelajaran berbasis studi kasus dengan enam tahap pengembangan, tim, milestone, pengumpulan, feedback, dan rubrik penilaian.
+            {canManage
+              ? 'Buat dan kelola projek pembelajaran berbasis studi kasus dengan enam tahap pengembangan, tim, milestone, pengumpulan, feedback, dan rubrik penilaian.'
+              : 'Kerjakan projek yang diberikan guru: ikuti enam tahapan, kumpulkan hasil setiap milestone, dan lihat feedbacknya.'}
           </p>
         </div>
         {canManage && (
@@ -519,6 +614,9 @@ export default function SobatProjectPage() {
 
               <div className="glass-card">
                 <h3 className="font-heading font-semibold text-white mb-4">Milestone & Deadline</h3>
+                {!canManage && selectedTeams.length === 0 && (
+                  <p className="text-xs text-amber-300 mb-3">Anda belum bergabung dalam tim projek ini. Hubungi guru pembimbing.</p>
+                )}
                 {selectedMilestones.length === 0 ? (
                   <p className="text-sm text-dark-400">Belum ada milestone pada projek ini.</p>
                 ) : (
@@ -529,9 +627,20 @@ export default function SobatProjectPage() {
                           <p className="text-sm font-medium text-white">{milestone.title}</p>
                           <p className="text-xs text-dark-400 mt-1">{milestone.description || '-'}</p>
                         </div>
-                        <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex flex-wrap items-center gap-3 shrink-0">
                           <span className="text-xs text-dark-400">{formatDate(milestone.deadline)}</span>
                           <StatusBadge status={milestone.status} />
+                          {!canManage && selectedTeams.length > 0 && (
+                            <button
+                              onClick={() => {
+                                setSubmittingMilestone(milestone.id);
+                                setSubmitForm({ file_url: '', evidence_url: '' });
+                              }}
+                              className="text-xs text-blue-400 hover:text-blue-300"
+                            >
+                              Kumpulkan
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -654,9 +763,9 @@ export default function SobatProjectPage() {
           <div className="glass-card p-0 overflow-hidden">
             <div className="flex flex-wrap gap-1 border-b border-white/10 px-4 pt-4">
               {[
-                { key: 'projects', label: 'Projek Saya' },
+                { key: 'projects', label: canManage ? 'Daftar Projek' : 'Projek Saya' },
                 { key: 'cases', label: 'Bank Studi Kasus' },
-                { key: 'review', label: 'Review Pengumpulan' },
+                ...(canManage ? [{ key: 'review', label: 'Review Pengumpulan' }] : []),
               ].map((tab) => (
                 <button
                   key={tab.key}
@@ -826,6 +935,15 @@ export default function SobatProjectPage() {
                 <label className="block text-sm font-medium text-dark-300 mb-1">Judul Projek</label>
                 <input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className="glass-input" required />
               </div>
+              {user?.role === 'admin' && (
+                <div>
+                  <label className="block text-sm font-medium text-dark-300 mb-1">Guru Pembimbing</label>
+                  <select value={form.teacher_id} onChange={(event) => setForm({ ...form, teacher_id: event.target.value })} className="glass-input" required>
+                    <option value="">Pilih guru</option>
+                    {teachers.map((item) => <option key={item.id} value={item.id}>{item.nama}</option>)}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-dark-300 mb-1">Kelas Pembelajaran</label>
                 <select value={form.learning_class_id} onChange={(event) => setForm({ ...form, learning_class_id: event.target.value })} className="glass-input" required>
@@ -862,6 +980,46 @@ export default function SobatProjectPage() {
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary">Batal</button>
                 <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Menyimpan...' : 'Simpan Projek'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {submittingMilestone && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setSubmittingMilestone(null)}>
+          <div className="glass-strong rounded-2xl w-full max-w-lg p-6" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-heading font-bold text-white">Kumpulkan Milestone</h2>
+              <button onClick={() => setSubmittingMilestone(null)} className="text-dark-400 hover:text-white text-2xl leading-none" aria-label="Tutup">×</button>
+            </div>
+            <p className="text-sm text-dark-400 mb-4">
+              {milestoneMap.get(submittingMilestone)?.title || 'Milestone'}
+            </p>
+            <form onSubmit={handleSubmitMilestone} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-dark-300 mb-1">Tautan Dokumen</label>
+                <input
+                  type="url"
+                  value={submitForm.file_url}
+                  onChange={(event) => setSubmitForm({ ...submitForm, file_url: event.target.value })}
+                  placeholder="https://..."
+                  className="glass-input"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-dark-300 mb-1">Tautan Bukti (opsional)</label>
+                <input
+                  type="url"
+                  value={submitForm.evidence_url}
+                  onChange={(event) => setSubmitForm({ ...submitForm, evidence_url: event.target.value })}
+                  placeholder="https://..."
+                  className="glass-input"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setSubmittingMilestone(null)} className="btn-secondary">Batal</button>
+                <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Mengirim...' : 'Kirim Pengumpulan'}</button>
               </div>
             </form>
           </div>
