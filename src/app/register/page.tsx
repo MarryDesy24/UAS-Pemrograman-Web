@@ -98,19 +98,21 @@ export default function RegisterPage() {
 
             <div>
               <label className="block text-sm font-medium text-dark-300 mb-2">Email Sekolah</label>
-              <div className="flex">
+              <div className="flex items-center rounded-xl border border-white/10 bg-white/5 transition-all duration-300 focus-within:border-blue-500 focus-within:bg-white/[0.08] focus-within:shadow-[0_0_0_3px_rgba(59,130,246,0.2)]">
                 <input
                   type="text"
                   value={emailLocal}
                   onChange={(e) => setEmailLocal(e.target.value)}
-                  className="flex-1 glass-input rounded-r-none border-r-0"
+                  className="min-w-0 flex-1 border-0 bg-transparent px-4 py-3 text-white caret-blue-400 outline-none placeholder:text-dark-500"
                   placeholder="nama"
+                  aria-label="Nama email sekolah"
                   required
                 />
                 <select
                   value={emailDomain}
                   onChange={(e) => setEmailDomain(e.target.value as 'student.smk.id' | 'guru.smk.id')}
-                  className="px-3 py-3 glass-input rounded-l-none text-sm font-medium cursor-pointer"
+                  className="w-[150px] shrink-0 cursor-pointer border-0 bg-transparent py-3 pr-3 text-sm font-medium outline-none"
+                  aria-label="Domain email sekolah"
                 >
                   <option value="student.smk.id">@student.smk.id</option>
                   <option value="guru.smk.id">@guru.smk.id</option>
