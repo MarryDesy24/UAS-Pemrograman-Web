@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
+import ChatbotWidget from '@/components/ChatbotWidget';
 import { User, UserRole } from '@/lib/types';
 
 const restrictedRoutes: { prefix: string; roles: UserRole[] }[] = [
@@ -99,6 +100,7 @@ export default function DashboardLayout({
           <Header user={user} />
           <main className="flex-1 p-4 md:p-6 overflow-auto">{children}</main>
         </div>
+        <ChatbotWidget />
       </div>
     </SidebarContext.Provider>
   );
